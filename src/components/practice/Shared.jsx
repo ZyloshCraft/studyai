@@ -1,0 +1,106 @@
+import { AlertTriangle } from 'lucide-react';
+import { resourceTypeIcon } from '../ResourceTypeBadge.jsx';
+
+/** Liste cochable des ressources d’un chapitre (formulaires quiz et exercices). */
+export function ResourceChecklist({ resources, selected, onChange, disabled = false, hint }) {
+  const allSelected = resources.length > 0 && resources.every((resource) => selected.has(resource.id));
+
+  const toggle = (id) => {
+    const next = new Set(selected);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    onChange(next);
+  };
+
+  const toggleAll = () => {
+    onChange(allSelected ? new Set() : new Set(resources.map((resource) => resource.id)));
+  };
+
+  if (resources.length === 0) {
+    return (
+      <div className="border border-line bg-canvas/60 px-3 py-2 text-[12px] leading-relaxed text-muted">
+        Ce chapitre ne contient aucune ressource. Importez un cours pour lancer la génération.
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <div className="mb-1.5 flex items-center justify-between gap-2">
+        <span className="label !mb-0">Ressources sources</span>
+        {resources.length > 1 ? (
+          <button
+            type="button"
+            onClick={toggleAll}
+            disabled={disabled}
+            className="font-mono text-[10px] tracking-[0.08em] text-accent uppercase transition-colors hover:text-accent-strong disabled:cursor-not-allowed disabled:opacity-45"
+          >
+            {allSelected ? 'Tout décocher' : 'Tout cocher'}
+          </button>
+        ) : null}
+      </div>
+      <ul className="max-h-40 space-y-1 overflow-y-auto border border-line bg-canvas/50 p-1.5">
+        {resources.map((resource) => {
+          const Icon = resourceTypeIcon(resource.type);
+          const checked = selected.has(resource.id);
+          return (
+            <li key={resource.id}>
+              <label
+                className={`flex items-start gap-2 border px-2 py-1.5 text-[12.5px] transition-colors ${
+                  checked
+                    ? 'border-accent/40 bg-accent/[0.06] text-fg'
+                    : 'border-transparent text-muted hover:text-fg'
+                } ${disabled ? 'opacity-60' : 'cursor-pointer'}`}
+              >
+                <input
+                  type="checkbox"
+                  className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-[var(--color-accent)]"
+                  checked={checked}
+                  onChange={() => toggle(resource.id)}
+                  disabled={disabled}
+                />
+                <Icon size={13} className="mt-0.5 shrink-0 text-accent" aria-hidden="true" />
+                <span className="min-w-0 break-words">{resource.title}</span>
+              </label>
+            </li>
+          );
+        })}
+      </ul>
+      {hint ? <p className="mt-1.5 text-[11px] leading-relaxed text-dim">{hint}</p> : null}
+    </div>
+  );
+}
+
+/** Erreur de formulaire ou d’action, affichée dans le flux (jamais en popup). */
+export function InlineError({ children, className = '' }) {
+  if (!children) return null;
+  return (
+    <div
+      role="alert"
+      className={`flex items-start gap-2 border border-danger/40 bg-danger/[0.08] px-3 py-2 text-[12.5px] leading-relaxed break-words text-danger ${className}`}
+    >
+      <AlertTriangle size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
+      <span className="min-w-0">{children}</span>
+    </div>
+  );
+}
+
+/** Note discrète d’information contextuelle. */
+export function InlineNote({ children, className = '' }) {
+  if (!children) return null;
+  return (
+    <div className={`border border-line bg-canvas/50 px-3 py-2 text-[11.5px] leading-relaxed text-muted ${className}`}>
+      {children}
+    </div>
+  );
+}
+
+/** Initialise la sélection de ressources : pré-sélection explicite si fournie, sinon tout cocher. */
+export function initialResourceSelection(resources, presetResourceIds) {
+  const existing = new Set(resources.map((resource) => resource.id));
+  if (Array.isArray(presetResourceIds)) {
+    const preset = presetResourceIds.filter((id) => existing.has(id));
+    if (preset.length > 0) return new Set(preset);
+  }
+  return new Set(resources.map((resource) => resource.id));
+}

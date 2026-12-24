@@ -1,0 +1,127 @@
+const API_BASE = '/api';
+
+/** Erreur d'API normalisée (message français prêt à afficher). */
+export class ApiError extends Error {
+  constructor(message, { status = 0, code = 'UNKNOWN', details = null } = {}) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+    this.details = details;
+  }
+}
+
+async function request(path, { method = 'GET', body, signal } = {}) {
+  const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
+  const headers = { Accept: 'application/json' };
+  let payload;
+
+  if (isFormData) {
+    payload = body;
+  } else if (body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+    payload = JSON.stringify(body);
+  }
+
+  let response;
+  try {
+    response = await fetch(`${API_BASE}${path}`, { method, headers, body: payload, signal });
+  } catch (error) {
+    if (error?.name === 'AbortError') throw error;
+    throw new ApiError("Serveur local injoignable. Lancez « npm run dev » puis réessayez.", {
+      status: 0,
+      code: 'NETWORK_ERROR',
+    });
+  }
+
+  const text = await response.text();
+  let data = null;
+  if (text) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = null;
+    }
+  }
+
+  if (!response.ok) {
+    const message = data?.error?.message || `Erreur HTTP ${response.status}.`;
+    throw new ApiError(message, {
+      status: response.status,
+      code: data?.error?.code || `HTTP_${response.status}`,
+      details: data?.error?.details ?? null,
+    });
+  }
+
+  return data;
+}
+
+export const api = {
+  getHealth: () => request('/health'),
+
+  listSubjects: () => request('/subjects'),
+  createSubject: (payload) => request('/subjects', { method: 'POST', body: payload }),
+  updateSubject: (id, payload) => request(`/subjects/${id}`, { method: 'PATCH', body: payload }),
+  deleteSubject: (id) => request(`/subjects/${id}`, { method: 'DELETE' }),
+  reorderSubjects: (ids) => request('/subjects/reorder', { method: 'PUT', body: { ids } }),
+
+  listChapters: (subjectId) =>
+    request(subjectId === undefined ? '/chapters' : `/chapters?subjectId=${encodeURIComponent(subjectId)}`),
+  createChapter: (payload) => request('/chapters', { method: 'POST', body: payload }),
+  updateChapter: (id, payload) => request(`/chapters/${id}`, { method: 'PATCH', body: payload }),
+  deleteChapter: (id) => request(`/chapters/${id}`, { method: 'DELETE' }),
+  reorderChapters: (subjectId, ids) =>
+    request('/chapters/reorder', { method: 'PUT', body: { subjectId, ids } }),
+
+  createResource: (chapterId, payload) =>
+    request(`/chapters/${chapterId}/resources`, { method: 'POST', body: payload }),
+  getResource: (id) => request(`/resources/${id}`),
+  updateResource: (id, payload) => request(`/resources/${id}`, { method: 'PATCH', body: payload }),
+  deleteResource: (id) => request(`/resources/${id}`, { method: 'DELETE' }),
+  reorderResources: (chapterId, ids) =>
+    request('/resources/reorder', { method: 'PUT', body: { chapterId, ids } }),
+
+  getAiSettings: () => request('/settings/ai'),
+  updateAiSettings: (payload) => request('/settings/ai', { method: 'PUT', body: payload }),
+  testAiProvider: (providerId) => request('/settings/ai/test', { method: 'POST', body: { providerId } }),
+  addAiProvider: (payload) => request('/settings/ai/providers', { method: 'POST', body: payload }),
+  updateAiProvider: (id, payload) =>
+    request(`/settings/ai/providers/${encodeURIComponent(id)}`, { method: 'PATCH', body: payload }),
+  deleteAiProvider: (id) =>
+    request(`/settings/ai/providers/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+  getGamificationSummary: () => request('/gamification/summary'),
+
+  listQuizSessions: (chapterId) => request(`/chapters/${chapterId}/quiz-sessions`),
+  createQuizSession: (chapterId, payload) =>
+    request(`/chapters/${chapterId}/quiz-sessions`, { method: 'POST', body: payload }),
+  getQuizSession: (id) => request(`/quiz-sessions/${id}`),
+  answerQuizQuestion: (sessionId, position, payload) =>
+    request(`/quiz-sessions/${sessionId}/questions/${position}/answer`, { method: 'POST', body: payload }),
+  completeQuizSession: (sessionId) =>
+    request(`/quiz-sessions/${sessionId}/complete`, { method: 'POST' }),
+
+  listExercises: (chapterId) => request(`/chapters/${chapterId}/exercises`),
+  createExercise: (chapterId, payload) =>
+    request(`/chapters/${chapterId}/exercises`, { method: 'POST', body: payload }),
+  getExercise: (id) => request(`/exercises/${id}`),
+  createSimilarExercise: (id, payload = {}) =>
+    request(`/exercises/${id}/similar`, { method: 'POST', body: payload }),
+  submitExercise: (id, payload) => request(`/exercises/${id}/submissions`, { method: 'POST', body: payload }),
+
+  listChatThreads: (chapterId, resourceId) =>
+    request(
+      `/chapters/${chapterId}/chat-threads${
+        resourceId === undefined || resourceId === null || resourceId === ''
+          ? ''
+          : `?resourceId=${encodeURIComponent(resourceId)}`
+      }`,
+    ),
+  sendChatMessage: (chapterId, payload) =>
+    request(`/chapters/${chapterId}/chat`, { method: 'POST', body: payload }),
+  getChatThread: (id) => request(`/chat-threads/${id}`),
+  updateChatThread: (id, payload) =>
+    request(`/chat-threads/${id}`, { method: 'PATCH', body: payload }),
+  convertChatMessageToQuestion: (messageId) =>
+    request(`/chat-messages/${messageId}/to-question`, { method: 'POST' }),
+};

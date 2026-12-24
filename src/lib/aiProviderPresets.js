@@ -1,0 +1,101 @@
+/**
+ * Modèles prédéfinis proposés à l'ajout d'un provider personnalisé.
+ * Tous passent par une API compatible OpenAI (POST <baseUrl>/chat/completions).
+ * Les champs restent modifiables : ces valeurs ne sont que des points de départ.
+ */
+export const AI_PROVIDER_PRESETS = [
+  {
+    id: 'gemini',
+    label: 'Google Gemini',
+    description: 'API Gemini via son endpoint compatible OpenAI (clé AI Studio).',
+    local: false,
+    requiresKey: true,
+    baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
+    model: 'gemini-2.5-flash',
+    keyPlaceholder: 'Clé API Google AI Studio (AIza…)',
+    hint: 'Modèles usuels : gemini-2.5-flash, gemini-2.5-pro. Vérifiez les noms disponibles sur votre compte.',
+  },
+  {
+    id: 'deepseek',
+    label: 'DeepSeek',
+    description: 'API DeepSeek (compatible OpenAI).',
+    local: false,
+    requiresKey: true,
+    baseUrl: 'https://api.deepseek.com/v1',
+    model: 'deepseek-chat',
+    keyPlaceholder: 'Clé API DeepSeek (sk-…)',
+    hint: 'deepseek-chat pour les réponses rapides ; deepseek-reasoner pour le raisonnement.',
+  },
+  {
+    id: 'openai',
+    label: 'OpenAI',
+    description: 'API OpenAI (compatible OpenAI).',
+    local: false,
+    requiresKey: true,
+    baseUrl: 'https://api.openai.com/v1',
+    model: 'gpt-4o-mini',
+    keyPlaceholder: 'Clé API OpenAI (sk-…)',
+    hint: 'Indiquez l’identifiant exact d’un modèle accessible avec votre clé.',
+  },
+  {
+    id: 'groq',
+    label: 'Groq',
+    description: 'API Groq (compatible OpenAI).',
+    local: false,
+    requiresKey: true,
+    baseUrl: 'https://api.groq.com/openai/v1',
+    model: 'llama-3.3-70b-versatile',
+    keyPlaceholder: 'Clé API Groq (gsk_…)',
+    hint: 'Modèles usuels : llama-3.3-70b-versatile, llama-3.1-8b-instant.',
+  },
+  {
+    id: 'ollama',
+    label: 'Ollama (local)',
+    description: 'Serveur Ollama sur cette machine, sans clé API.',
+    local: true,
+    requiresKey: false,
+    baseUrl: 'http://localhost:11434/v1',
+    model: 'llama3.2:3b',
+    supportsJsonSchema: true,
+    keyPlaceholder: '',
+    hint: 'Le modèle doit être téléchargé au préalable (ex. ollama pull llama3.2:3b).',
+  },
+  {
+    id: 'lmstudio',
+    label: 'LM Studio (local)',
+    description: 'Serveur local LM Studio, sans clé API.',
+    local: true,
+    requiresKey: false,
+    baseUrl: 'http://localhost:1234/v1',
+    model: '',
+    modelPlaceholder: 'Identifiant du modèle chargé dans LM Studio',
+    keyPlaceholder: '',
+    hint: 'Activez le serveur local dans LM Studio, puis recopiez l’identifiant du modèle affiché.',
+  },
+  {
+    id: 'llamacpp',
+    label: 'llama.cpp (local)',
+    description: 'Serveur llama.cpp local, sans clé API.',
+    local: true,
+    requiresKey: false,
+    baseUrl: 'http://localhost:8080/v1',
+    model: 'local-model',
+    keyPlaceholder: '',
+    hint: 'Lancez llama-server (port 8080 par défaut), puis indiquez le modèle ou « local-model ».',
+  },
+  {
+    id: 'custom',
+    label: 'Autre / personnalisé',
+    description: 'Toute API compatible OpenAI (vLLM, serveur distant, autre fournisseur…).',
+    local: false,
+    requiresKey: true,
+    baseUrl: '',
+    model: '',
+    keyPlaceholder: 'Clé API (facultative selon le serveur)',
+    hint: 'L’URL de base est la racine de l’API (sans /chat/completions).',
+  },
+];
+
+export function getProviderPreset(presetId) {
+  return AI_PROVIDER_PRESETS.find((preset) => preset.id === presetId) ?? AI_PROVIDER_PRESETS[AI_PROVIDER_PRESETS.length - 1];
+}

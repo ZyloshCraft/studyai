@@ -1,0 +1,337 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { HttpError } from '../../lib/http-error.js';
+import {
+  cleanContent,
+  cleanLabel,
+  parseEnum,
+  parseId,
+  parseIdList,
+  rejectUnknownKeys,
+  requireAtLeastOneField,
+  requireObjectBody,
+} from '../../lib/validators.js';
+import { transaction } from '../../db/index.js';
+import { RESOURCE_SUMMARY_COLUMNS, mapResourceDetail, mapResourceSummary } from './resource-mapper.js';
+import { buildChunkRows } from './chunking.js';
+import { removeStoredFilesIfUnused, resolveStoredPath } from './stored-files.js';
+import {
+  MAX_CONTENT_CHARS,
+  MAX_EXTRACTED_CHARS,
+  decodeTextBuffer,
+  detectFileKind,
+  extractPdfText,
+  sanitizeOriginalFilename,
+} from './text-extraction.js';
+
+export const RESOURCE_TYPES = ['course', 'exercises', 'method_sheet', 'exam'];
+export const MAX_TITLE_CHARS = 200;
+
+function truncateTitle(text, max = MAX_TITLE_CHARS) {
+  const value = text.length > max ? text.slice(0, max).trimEnd() : text;
+  return value || 'Sans titre';
+}
+
+function deriveTitle({ explicitTitle, originalFilename, content }) {
+  if (explicitTitle !== undefined && explicitTitle !== null) {
+    if (typeof explicitTitle !== 'string') throw HttpError.badRequest('Le titre doit être un texte.');
+    if (explicitTitle.trim() !== '') {
+      return cleanLabel(explicitTitle, { field: 'Le titre', max: MAX_TITLE_CHARS });
+    }
+  }
+  if (originalFilename) {
+    const base = path.basename(originalFilename, path.extname(originalFilename)).replace(/[_]+/g, ' ').trim();
+    if (base) {
+      const cleaned = base.normalize('NFC').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
+      if (cleaned) return truncateTitle(cleaned);
+    }
+  }
+  if (content) {
+    const heading = content.match(/^\s{0,3}#{1,6}\s+(.+?)\s*#*\s*$/m);
+    if (heading?.[1]) {
+      const cleaned = heading[1].normalize('NFC').replace(/\s+/g, ' ').trim();
+      if (cleaned) return truncateTitle(cleaned);
+    }
+  }
+  return 'Sans titre';
+}
+
+function chapterExists(db, chapterId) {
+  return Boolean(db.prepare('SELECT id FROM chapters WHERE id = ?').get(chapterId));
+}
+
+function assertChapterExists(db, chapterId) {
+  if (!chapterExists(db, chapterId)) throw HttpError.notFound('Chapitre introuvable.');
+}
+
+function replaceChunks(db, resourceId, content) {
+  db.prepare('DELETE FROM resource_chunks WHERE resource_id = ?').run(resourceId);
+  const insert = db.prepare(
+    'INSERT INTO resource_chunks (resource_id, chunk_index, content, token_estimate) VALUES (?, ?, ?, ?)',
+  );
+  const rows = buildChunkRows(content);
+  for (const row of rows) {
+    insert.run(resourceId, row.chunkIndex, row.content, row.tokenEstimate);
+  }
+  return rows.length;
+}
+
+function assertTitleAvailable(db, chapterId, title, excludeResourceId = null) {
+  const row = db.prepare('SELECT id FROM resources WHERE chapter_id = ? AND title = ?').get(chapterId, title);
+  if (row && row.id !== excludeResourceId) {
+    throw HttpError.conflict('DUPLICATE', 'Une ressource portant ce titre existe déjà dans ce chapitre.');
+  }
+}
+
+export function listResourcesForChapter(db, chapterId) {
+  return db
+    .prepare(`SELECT ${RESOURCE_SUMMARY_COLUMNS} FROM resources r WHERE r.chapter_id = ? ORDER BY r.position, r.id`)
+    .all(chapterId)
+    .map(mapResourceSummary);
+}
+
+/** Détail complet d'une ressource (contenu Markdown/texte inclus). */
+export function getResource(db, rawId) {
+  const id = parseId(rawId);
+  const row = db.prepare(`SELECT ${RESOURCE_SUMMARY_COLUMNS}, r.content FROM resources r WHERE r.id = ?`).get(id);
+  if (!row) throw HttpError.notFound('Ressource introuvable.');
+  return mapResourceDetail(row);
+}
+
+/**
+ * Crée une ressource dans un chapitre :
+ *   - fichier PDF / Markdown / TXT / image (champ multipart `file`) ;
+ *   - ou contenu collé (champ `content`, JSON ou multipart).
+ * Le type (`course`, `exercises`, `method_sheet`, `exam`) est toujours obligatoire.
+ */
+export async function createResource(db, uploadsDir, rawChapterId, rawBody, file = null) {
+  const chapterId = parseId(rawChapterId, 'Identifiant de chapitre');
+  assertChapterExists(db, chapterId);
+
+  const body = requireObjectBody(rawBody);
+  rejectUnknownKeys(body, ['title', 'type', 'content']);
+  const type = parseEnum(body.type, RESOURCE_TYPES, { field: 'Le type de ressource' });
+
+  const hasFile = Boolean(file);
+  if (hasFile && typeof body.content === 'string' && body.content.trim() !== '') {
+    throw HttpError.badRequest('Envoyez soit un fichier, soit un texte collé, pas les deux.');
+  }
+  if (!hasFile && body.content === undefined) {
+    throw HttpError.badRequest('Indiquez un fichier (champ « file ») ou un contenu à coller (champ « content »).');
+  }
+
+  let prepared;
+  if (!hasFile) {
+    const content = cleanContent(body.content, { field: 'Le contenu', max: MAX_CONTENT_CHARS });
+    prepared = {
+      sourceKind: 'paste',
+      originalFilename: null,
+      storedFilename: null,
+      mimeType: 'text/markdown',
+      fileSize: Buffer.byteLength(content, 'utf8'),
+      content,
+      extractionStatus: 'ready',
+      extractionError: null,
+      title: deriveTitle({ explicitTitle: body.title, content }),
+      fileBuffer: null,
+    };
+  } else {
+    const originalFilename = sanitizeOriginalFilename(file.originalname);
+    const detected = detectFileKind(originalFilename, file.buffer);
+    let content = '';
+    let extractionStatus = 'ready';
+    let extractionError = null;
+
+    if (detected.kind === 'pdf') {
+      content = await extractPdfText(file.buffer);
+      if (!content) {
+        extractionStatus = 'error';
+        extractionError =
+          "Aucun texte n'a pu être extrait de ce PDF (document scanné, protégé ou composé uniquement d'images).";
+      } else if (content.length > MAX_EXTRACTED_CHARS) {
+        throw new HttpError(
+          422,
+          'EXTRACTED_TEXT_TOO_LARGE',
+          `Le texte extrait du PDF est trop volumineux (${content.length.toLocaleString('fr-FR')} caractères, maximum ${MAX_EXTRACTED_CHARS.toLocaleString('fr-FR')}).`,
+        );
+      }
+    } else if (detected.kind === 'markdown' || detected.kind === 'text') {
+      content = decodeTextBuffer(file.buffer, { label: `Le fichier « ${originalFilename} »` });
+      if (content.length > MAX_CONTENT_CHARS) {
+        throw HttpError.badRequest(
+          `Le fichier est trop volumineux (${content.length.toLocaleString('fr-FR')} caractères, maximum ${MAX_CONTENT_CHARS.toLocaleString('fr-FR')}).`,
+        );
+      }
+    }
+
+    prepared = {
+      sourceKind: 'file',
+      originalFilename,
+      storedFilename: `${randomUUID()}${detected.extension}`,
+      mimeType: detected.mimeType,
+      fileSize: file.buffer.length,
+      content,
+      extractionStatus,
+      extractionError,
+      title: deriveTitle({ explicitTitle: body.title, originalFilename, content }),
+      fileBuffer: file.buffer,
+    };
+  }
+
+  assertTitleAvailable(db, chapterId, prepared.title);
+
+  let writtenPath = null;
+  try {
+    if (prepared.fileBuffer) {
+      fs.mkdirSync(uploadsDir, { recursive: true });
+      writtenPath = resolveStoredPath(uploadsDir, prepared.storedFilename);
+      fs.writeFileSync(writtenPath, prepared.fileBuffer, { flag: 'wx' });
+    }
+
+    const resourceId = transaction(db, () => {
+      const position = db
+        .prepare('SELECT COALESCE(MAX(position), -1) + 1 AS next FROM resources WHERE chapter_id = ?')
+        .get(chapterId).next;
+      const inserted = db
+        .prepare(
+          `INSERT INTO resources (
+             chapter_id, title, type, source_kind, original_filename, stored_filename,
+             mime_type, file_size, content, extraction_status, extraction_error, position
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           RETURNING id`,
+        )
+        .get(
+          chapterId,
+          prepared.title,
+          type,
+          prepared.sourceKind,
+          prepared.originalFilename,
+          prepared.storedFilename,
+          prepared.mimeType,
+          prepared.fileSize,
+          prepared.content,
+          prepared.extractionStatus,
+          prepared.extractionError,
+          position,
+        );
+      if (prepared.content) replaceChunks(db, inserted.id, prepared.content);
+      return inserted.id;
+    });
+
+    return getResource(db, resourceId);
+  } catch (error) {
+    if (writtenPath) {
+      try {
+        fs.rmSync(writtenPath, { force: true });
+      } catch {
+        // Le fichier orphelin sera ignoré ; l'erreur d'origine reste prioritaire.
+      }
+    }
+    throw error;
+  }
+}
+
+/** Modifie le titre, le type et/ou le contenu (texte extrait ou collé) d'une ressource. */
+export function updateResource(db, rawId, rawBody) {
+  const id = parseId(rawId);
+  const body = requireObjectBody(rawBody);
+  rejectUnknownKeys(body, ['title', 'type', 'content']);
+  requireAtLeastOneField(body, ['title', 'type', 'content']);
+
+  const current = db.prepare('SELECT id, chapter_id, title, type, content FROM resources WHERE id = ?').get(id);
+  if (!current) throw HttpError.notFound('Ressource introuvable.');
+
+  const nextTitle = body.title !== undefined ? cleanLabel(body.title, { field: 'Le titre', max: MAX_TITLE_CHARS }) : current.title;
+  const nextType = body.type !== undefined ? parseEnum(body.type, RESOURCE_TYPES, { field: 'Le type de ressource' }) : current.type;
+  const contentProvided = body.content !== undefined;
+  const nextContent = contentProvided
+    ? cleanContent(body.content, { field: 'Le contenu', max: MAX_CONTENT_CHARS })
+    : current.content;
+
+  if (nextTitle !== current.title) {
+    assertTitleAvailable(db, current.chapter_id, nextTitle, id);
+  }
+
+  transaction(db, () => {
+    if (contentProvided) {
+      db.prepare(
+        `UPDATE resources
+         SET title = ?, type = ?, content = ?, extraction_status = 'ready', extraction_error = NULL
+         WHERE id = ?`,
+      ).run(nextTitle, nextType, nextContent, id);
+      replaceChunks(db, id, nextContent);
+    } else {
+      db.prepare('UPDATE resources SET title = ?, type = ? WHERE id = ?').run(nextTitle, nextType, id);
+    }
+  });
+
+  return getResource(db, id);
+}
+
+/** Supprime une ressource, ses chunks, et son fichier stocké s'il n'est plus référencé. */
+export function deleteResource(db, uploadsDir, rawId) {
+  const id = parseId(rawId);
+  const row = db.prepare('SELECT id, stored_filename FROM resources WHERE id = ?').get(id);
+  if (!row) throw HttpError.notFound('Ressource introuvable.');
+
+  db.prepare('DELETE FROM resources WHERE id = ?').run(id);
+
+  if (row.stored_filename) {
+    removeStoredFilesIfUnused(db, uploadsDir, [row.stored_filename]);
+  }
+}
+
+/** Renumérote les ressources d'un chapitre ; la liste fournie doit correspondre exactement au chapitre. */
+export function reorderResources(db, rawBody) {
+  const body = requireObjectBody(rawBody);
+  rejectUnknownKeys(body, ['chapterId', 'ids']);
+  const chapterId = parseId(body.chapterId, 'Identifiant de chapitre');
+  assertChapterExists(db, chapterId);
+  const ids = parseIdList(body.ids, 'ids');
+
+  const existingIds = db
+    .prepare('SELECT id FROM resources WHERE chapter_id = ? ORDER BY position, id')
+    .all(chapterId)
+    .map((row) => row.id);
+  const sameSet =
+    existingIds.length === ids.length && existingIds.every((id) => ids.includes(id));
+  if (!sameSet) {
+    throw HttpError.conflict(
+      'ORDER_CONFLICT',
+      'La liste des ressources a changé. Rechargez le chapitre puis réessayez.',
+    );
+  }
+
+  transaction(db, () => {
+    const update = db.prepare('UPDATE resources SET position = ? WHERE id = ? AND chapter_id = ?');
+    ids.forEach((id, index) => update.run(index, id, chapterId));
+  });
+
+  return listResourcesForChapter(db, chapterId);
+}
+
+/** Informations nécessaires pour servir le fichier d'origine d'une ressource. */
+export function getResourceFileInfo(db, uploadsDir, rawId) {
+  const id = parseId(rawId);
+  const row = db
+    .prepare('SELECT id, original_filename, stored_filename, mime_type FROM resources WHERE id = ?')
+    .get(id);
+  if (!row) throw HttpError.notFound('Ressource introuvable.');
+  if (!row.stored_filename) {
+    throw HttpError.notFound("Cette ressource n'a pas de fichier d'origine (texte collé).");
+  }
+  const absolutePath = resolveStoredPath(uploadsDir, row.stored_filename);
+  let stat;
+  try {
+    stat = fs.statSync(absolutePath);
+  } catch {
+    throw HttpError.notFound("Le fichier d'origine est introuvable sur le disque.");
+  }
+  return {
+    absolutePath,
+    size: stat.size,
+    mimeType: row.mime_type || 'application/octet-stream',
+    originalFilename: row.original_filename || path.basename(row.stored_filename),
+  };
+}

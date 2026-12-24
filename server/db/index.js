@@ -1,0 +1,63 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { DB_PATH, SCHEMA_PATH, UPLOADS_DIR } from '../config.js';
+
+const SCHEMA_SQL = fs.readFileSync(SCHEMA_PATH, 'utf8');
+
+/** Crée les dossiers de données (data/ et data/uploads/). */
+export function ensureDataDirs() {
+  fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+}
+
+/**
+ * Ouvre une base SQLite et applique le schéma (idempotent).
+ * @param {string} [file] Chemin du fichier, ou ':memory:' pour les tests.
+ */
+export function openDatabase(file = DB_PATH) {
+  const inMemory = file === ':memory:';
+  if (!inMemory) fs.mkdirSync(path.dirname(file), { recursive: true });
+
+  const db = new DatabaseSync(file);
+  try {
+    db.exec('PRAGMA foreign_keys = ON;');
+    db.exec('PRAGMA busy_timeout = 5000;');
+    if (!inMemory) {
+      db.exec('PRAGMA journal_mode = WAL;');
+      db.exec('PRAGMA synchronous = NORMAL;');
+    }
+    db.exec(SCHEMA_SQL);
+  } catch (error) {
+    db.close();
+    throw error;
+  }
+  return db;
+}
+
+/** Supprime le fichier SQLite et ses annexes WAL/SHM. */
+export function removeDatabaseFiles(file = DB_PATH) {
+  for (const suffix of ['', '-wal', '-shm']) {
+    const target = `${file}${suffix}`;
+    if (fs.existsSync(target)) fs.rmSync(target, { force: true });
+  }
+}
+
+/**
+ * Exécute `fn` dans une transaction IMMEDIATE.
+ * Rollback automatique si `fn` lève une erreur.
+ */
+export function transaction(db, fn) {
+  db.exec('BEGIN IMMEDIATE;');
+  try {
+    const result = fn();
+    db.exec('COMMIT;');
+    return result;
+  } catch (error) {
+    try {
+      db.exec('ROLLBACK;');
+    } catch {
+      // La transaction a déjà été annulée par SQLite : on remonte l'erreur d'origine.
+    }
+    throw error;
+  }
+}
