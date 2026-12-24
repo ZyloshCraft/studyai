@@ -2,6 +2,7 @@
 
 Application web locale de révision : organisez vos cours en **matières → chapitres → ressources**, lisez-les côte à côte avec leur source (Markdown, LaTeX, code), et entraînez-vous avec l'IA :
 
+- **mise en forme IA à l'import** : le texte brut (PDF ou collé) est remis en forme automatiquement en Markdown propre et formules LaTeX quand un provider IA est prêt, avec repli sur le texte brut sinon ;
 - **QCM & Vrai/Faux** corrigés avec explication, en correction immédiate ou en fin de série ;
 - **textes à trous & définitions** avec tolérance casse/accents/espaces et vérification sémantique optionnelle ;
 - **exercices d'application** notés sur 20 avec barème point par point, copie texte ou photo de brouillon, et exercice de remédiation ciblé sur vos erreurs ;
@@ -134,6 +135,23 @@ Routes HTTP correspondantes (toutes renvoient la configuration IA publique, sans
 | `DELETE` | `/api/settings/ai/providers/:id` | Supprime un provider ajouté et sa clé enregistrée. |
 | `PUT` | `/api/settings/ai` | Ordre, activation, modèles, température (tous les providers configurés). |
 | `POST` | `/api/settings/ai/test` | Teste la connexion d'un provider (`{ "providerId": "…" }`). |
+
+## Mise en forme IA des imports
+
+À l'import d'un cours, d'exercices, d'une fiche méthode ou d'un examen (fichier ou texte collé), StudyAI remet automatiquement le texte en forme avec le premier provider IA prêt : titres `##`/`###`, paragraphes, listes, tableaux et formules en LaTeX encadrées de `$…$` ou `$$…$$`. Le texte importé n'est jamais modifié : le rendu IA est stocké à part (`formatted_content`) et le lecteur l'affiche à la place du brut dès qu'il est prêt ; en attendant ou en cas d'échec, le texte brut reste lisible.
+
+- **Asynchrone** : l'import (et `POST /api/resources/:id/format`) répond immédiatement avec `formatStatus: "pending"` ; l'interface interroge la ressource jusqu'à `ready` ou `error` et affiche la progression. Aucun appel IA n'est fait pour une image ou un fichier sans texte extrait.
+- **Découpage** : les textes longs sont traités passage par passage (4 500 caractères par passage, assemblage dans l'ordre), jusqu'à 120 000 caractères par ressource. Chaque passage a droit à 3 tentatives ; une sortie vide ou trop courte (le modèle a résumé au lieu de reformater) est relancée. Au-delà de la limite, la ressource est créée avec une erreur explicite (`FORMAT_TEXT_TOO_LONG` sur la route manuelle).
+- **Sortie Markdown libre** : le modèle répond en Markdown et non en JSON, ce qui préserve les antislashs LaTeX (`\frac`, `\Delta`…). La réponse est nettoyée défensivement (bloc de code englobant, délimiteurs, balises/attributs HTML dangereux retirés ; le HTML inoffensif comme `<sup>` est conservé) puis rendue avec KaTeX.
+- **Sans IA** : sans provider prêt à l'import, rien n'est lancé (`formatStatus: "none"`). Le bouton « Mettre en forme avec l'IA » du lecteur relance la mise en forme dès qu'un provider est configuré (503 `AI_NOT_CONFIGURED` sinon).
+- **Invalidation** : modifier le contenu d'une ressource efface le rendu IA et annule un travail en cours ; modifier seulement le titre, le type ou le chapitre le conserve. Supprimer la ressource annule le travail. Au redémarrage du serveur, un travail resté `pending` passe en `error` (« interrompue par le redémarrage ») et peut être relancé depuis le lecteur.
+- **Champs de la ressource** : `formatStatus` (`none`, `pending`, `ready`, `error`), `formatProgress` (0–100), `formatError`, `formatProvider`, `formatModel`, `formattedAt`, `formattedCharCount` et, en détail seulement, `formattedContent`. La liste des matières/chapitres n'expose que le statut et le nombre de caractères. Les extraits indexés (`chunks`) restent construits sur le texte brut.
+- **Qualité** : les petits modèles locaux (3B) peuvent encore dériver sur des formules complexes ou des indices ; pour des cours très mathématiques, préférez un modèle plus grand ou relisez avec le bouton « Reformater ».
+
+| Méthode | Route | Rôle |
+| --- | --- | --- |
+| `POST` | `/api/resources/:id/format` | Relance la mise en forme IA (202 + ressource `pending` ; 409 `FORMAT_IN_PROGRESS` si déjà en cours, 400 sans texte, 422 `FORMAT_TEXT_TOO_LONG`, 503 `AI_NOT_CONFIGURED`). |
+| `GET` | `/api/resources/:id` | Renvoie la ressource avec `formatStatus`, `formatProgress`, `formatError` et `formattedContent` quand il est prêt. |
 
 ## Option Ollama (100 % local)
 

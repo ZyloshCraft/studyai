@@ -6,12 +6,12 @@ import {
   ChevronRight,
   History,
   Lightbulb,
+  ListChecks,
   Loader2,
   MessageSquare,
   RefreshCw,
   Repeat,
   Send,
-  Sparkles,
   XCircle,
 } from 'lucide-react';
 import { api } from '../../lib/api.js';
@@ -33,15 +33,15 @@ function MiniQuestion({ conversion, onSelect, onSubmit, onRetry, onClose }) {
   const correct = submitted && selected === question.correctIndex;
 
   return (
-    <div className="mt-3 border border-accent/35 bg-accent/[0.04] p-3">
+    <div className="mt-3 rounded-lg border border-accent/35 bg-accent/[0.04] p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="font-mono text-[10px] font-semibold tracking-[0.14em] text-accent uppercase">
+        <p className="text-sm font-medium text-accent">
           Question de quiz générée
         </p>
         <GenerationBadge generation={generation} report={Boolean(generation)} className="max-w-[15rem]" />
       </div>
 
-      <div className="mt-2 text-[13px] text-fg">
+      <div className="mt-2 text-dense text-fg">
         <MarkdownView content={question.prompt} />
       </div>
 
@@ -64,16 +64,16 @@ function MiniQuestion({ conversion, onSelect, onSubmit, onRetry, onClose }) {
               disabled={submitted}
               aria-pressed={isPicked}
               onClick={() => onSelect(index)}
-              className={`flex w-full items-start gap-2.5 border px-2.5 py-1.5 text-left text-[12.5px] leading-relaxed transition-colors disabled:cursor-default ${cls}`}
+              className={`flex w-full items-start gap-2.5 rounded-lg border px-2.5 py-1.5 text-left text-dense leading-relaxed transition-colors disabled:cursor-default ${cls}`}
             >
-              <span className="mt-0.5 flex h-[1.125rem] w-[1.125rem] shrink-0 items-center justify-center border border-line-strong font-mono text-[10px] font-semibold text-dim">
+              <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-line-strong text-xs font-medium text-dim tabular-nums">
                 {optionLetter(index)}
               </span>
               <span className="min-w-0 flex-1 break-words">{option}</span>
               {isCorrectOption ? (
-                <Check size={13} className="mt-0.5 shrink-0 text-ok" aria-hidden="true" />
+                <Check size={16} className="mt-0.5 shrink-0 text-ok" aria-hidden="true" />
               ) : isWrongPick ? (
-                <XCircle size={13} className="mt-0.5 shrink-0 text-danger" aria-hidden="true" />
+                <XCircle size={16} className="mt-0.5 shrink-0 text-danger" aria-hidden="true" />
               ) : null}
             </button>
           );
@@ -82,12 +82,12 @@ function MiniQuestion({ conversion, onSelect, onSubmit, onRetry, onClose }) {
 
       {submitted ? (
         <div
-          className={`mt-3 border px-3 py-2 text-[12px] leading-relaxed ${
+          className={`mt-3 rounded-lg border px-3 py-2 text-xs leading-relaxed ${
             correct ? 'border-ok/40 bg-ok/[0.06]' : 'border-danger/40 bg-danger/[0.06]'
           }`}
         >
           <p
-            className={`font-mono text-[10px] font-semibold tracking-[0.1em] uppercase ${
+            className={`text-xs font-medium ${
               correct ? 'text-ok' : 'text-danger'
             }`}
           >
@@ -113,19 +113,19 @@ function MiniQuestion({ conversion, onSelect, onSubmit, onRetry, onClose }) {
             onClick={onSubmit}
             disabled={selected === null}
           >
-            <Check size={13} aria-hidden="true" />
+            <Check size={16} aria-hidden="true" />
             Valider
           </button>
         ) : (
           <button type="button" className="btn btn-sm" onClick={onRetry}>
-            <Repeat size={12} aria-hidden="true" />
+            <Repeat size={16} aria-hidden="true" />
             Réessayer
           </button>
         )}
         <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
           Masquer
         </button>
-        <span className="font-mono text-[10px] text-dim">Enregistrée dans la banque du chapitre</span>
+        <span className="text-xs text-dim">Enregistrée dans la banque du chapitre</span>
       </div>
     </div>
   );
@@ -416,19 +416,19 @@ export function TutorTab({ chapterId, resources, presetResourceId, active = true
     if (!conversion) return null;
     if (conversion.status === 'loading') {
       return (
-        <div className="mt-3 flex items-center gap-2 border border-line bg-canvas/40 px-3 py-2.5 font-mono text-[10px] tracking-[0.08em] text-muted uppercase">
-          <Loader2 size={12} className="animate-spin text-accent" aria-hidden="true" />
+        <div className="mt-3 flex items-center gap-2 rounded-lg border border-line bg-canvas/40 px-3 py-2.5 text-xs text-muted">
+          <Loader2 size={16} className="animate-spin text-accent" aria-hidden="true" />
           <span role="status">Transformation de la réponse en question de quiz…</span>
         </div>
       );
     }
     if (conversion.status === 'error') {
       return (
-        <div className="mt-3 border border-danger/35 bg-danger/[0.05] p-3">
+        <div className="mt-3 rounded-lg border border-danger/35 bg-danger/[0.05] p-3">
           <InlineError>{conversion.error}</InlineError>
           <div className="mt-2 flex flex-wrap gap-2">
             <button type="button" className="btn btn-sm" onClick={() => retryConvert(message)}>
-              <Repeat size={12} aria-hidden="true" />
+              <Repeat size={16} aria-hidden="true" />
               Réessayer
             </button>
             <button
@@ -465,31 +465,31 @@ export function TutorTab({ chapterId, resources, presetResourceId, active = true
           aria-checked={socratic}
           onClick={toggleMode}
           disabled={modeBusy}
-          className={`inline-flex items-center gap-2 border px-2.5 py-1.5 text-left transition-colors disabled:opacity-55 ${
+          className={`inline-flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left transition-colors disabled:opacity-55 ${
             socratic
               ? 'border-warn/50 bg-warn/[0.08] text-warn'
               : 'border-line bg-canvas/50 text-muted hover:border-line-strong hover:text-fg'
           }`}
         >
           <span
-            className={`relative inline-flex h-4 w-7 shrink-0 items-center border transition-colors ${
+            className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors ${
               socratic ? 'border-warn/60 bg-warn/25' : 'border-line-strong bg-canvas'
             }`}
             aria-hidden="true"
           >
             <span
-              className={`absolute top-[1px] h-[10px] w-[10px] transition-all ${
-                socratic ? 'left-[15px] bg-warn' : 'left-[2px] bg-dim'
+              className={`absolute left-0.5 h-3 w-3 rounded-full transition-transform duration-200 ease-paper ${
+                socratic ? 'translate-x-4 bg-warn' : 'translate-x-0 bg-dim'
               }`}
             />
           </span>
-          <Lightbulb size={12} aria-hidden="true" />
-          <span className="font-mono text-[10px] font-semibold tracking-[0.08em] uppercase">
+          <Lightbulb size={16} aria-hidden="true" />
+          <span className="text-xs font-medium">
             Mode Indice / Socratique
           </span>
-          {modeUpdating ? <Loader2 size={12} className="animate-spin" aria-hidden="true" /> : null}
+          {modeUpdating ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : null}
         </button>
-        <span className="text-[11px] leading-snug text-muted">
+        <span className="text-xs leading-snug text-muted">
           {socratic
             ? 'Le tuteur vous guide par des questions et des indices, sans donner la réponse finale.'
             : 'Le tuteur explique la notion et peut détailler la réponse.'}
@@ -521,7 +521,7 @@ export function TutorTab({ chapterId, resources, presetResourceId, active = true
       />
 
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-        <span className="font-mono text-[10px] text-dim">
+        <span className="text-xs text-dim tabular-nums">
           {text.length.toLocaleString('fr-FR')} / {MAX_CHAT_MESSAGE_CHARS.toLocaleString('fr-FR')} · Ctrl + Entrée pour envoyer
         </span>
         <button
@@ -532,9 +532,9 @@ export function TutorTab({ chapterId, resources, presetResourceId, active = true
           aria-busy={sending}
         >
           {sending ? (
-            <Loader2 size={13} className="animate-spin" aria-hidden="true" />
+            <Loader2 size={16} className="animate-spin" aria-hidden="true" />
           ) : (
-            <Send size={13} aria-hidden="true" />
+            <Send size={16} aria-hidden="true" />
           )}
           {sending ? 'Le tuteur rédige…' : 'Envoyer'}
         </button>
@@ -554,7 +554,7 @@ export function TutorTab({ chapterId, resources, presetResourceId, active = true
               onClick={backToList}
               disabled={sending}
             >
-              <ArrowLeft size={13} aria-hidden="true" />
+              <ArrowLeft size={16} aria-hidden="true" />
               Discussions
             </button>
             <button
@@ -565,14 +565,14 @@ export function TutorTab({ chapterId, resources, presetResourceId, active = true
               title="Recharger la discussion depuis le serveur"
             >
               <RefreshCw
-                size={12}
+                size={16}
                 className={openingId === thread.id ? 'animate-spin' : ''}
                 aria-hidden="true"
               />
               Actualiser
             </button>
           </div>
-          <h3 className="mt-1 text-[14px] leading-snug font-semibold tracking-tight break-words text-fg">
+          <h3 className="mt-1 font-display text-xl leading-snug font-medium break-words text-fg">
             {thread.title}
           </h3>
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
@@ -596,7 +596,7 @@ export function TutorTab({ chapterId, resources, presetResourceId, active = true
           aria-label="Messages de la discussion"
         >
           {messageCount === 0 ? (
-            <p className="text-[12.5px] text-muted">Aucun message dans cette discussion.</p>
+            <p className="text-dense text-muted">Aucun message dans cette discussion.</p>
           ) : (
             <ol className="space-y-4">
               {thread.messages.map((message) => {
@@ -614,23 +614,23 @@ export function TutorTab({ chapterId, resources, presetResourceId, active = true
                 return (
                   <li key={message.id} className={`flex gap-2.5 ${isUser ? 'justify-end' : ''}`}>
                     {!isUser ? (
-                      <span className="flex h-7 w-7 shrink-0 items-center justify-center border border-accent/40 bg-accent/[0.08] text-accent">
-                        <Bot size={14} aria-hidden="true" />
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-accent/40 bg-accent/[0.08] text-accent">
+                        <Bot size={16} aria-hidden="true" />
                       </span>
                     ) : null}
                     <div
                       className={`min-w-0 ${
                         isUser
-                          ? 'max-w-[85%] border border-line-strong bg-surface px-3 py-2'
+                          ? 'max-w-[85%] rounded-xl border border-line-strong bg-surface px-3 py-2'
                           : 'flex-1'
                       }`}
                     >
                       {isUser ? (
                         <>
-                          <p className="text-[13px] leading-relaxed break-words whitespace-pre-wrap text-fg">
+                          <p className="text-dense leading-relaxed break-words whitespace-pre-wrap text-fg">
                             {message.content}
                           </p>
-                          <p className="mt-1 text-right font-mono text-[10px] text-dim">
+                          <p className="mt-1 text-right text-xs text-dim tabular-nums">
                             {formatDateTime(message.createdAt)}
                           </p>
                         </>
@@ -645,7 +645,7 @@ export function TutorTab({ chapterId, resources, presetResourceId, active = true
                               report={Boolean(isLive)}
                               className="max-w-[15rem]"
                             />
-                            <span className="font-mono text-[10px] text-dim">
+                            <span className="text-xs text-dim tabular-nums">
                               {formatDateTime(message.createdAt)}
                             </span>
                             {!conversions[message.id] ? (
@@ -655,7 +655,7 @@ export function TutorTab({ chapterId, resources, presetResourceId, active = true
                                 onClick={() => convert(message)}
                                 title="Transformer cette réponse en question de quiz (QCM) enregistrée dans le chapitre"
                               >
-                                <Sparkles size={12} aria-hidden="true" />
+                                <ListChecks size={16} aria-hidden="true" />
                                 Transformer en question de quiz
                               </button>
                             ) : null}
@@ -672,10 +672,10 @@ export function TutorTab({ chapterId, resources, presetResourceId, active = true
 
           {sending ? (
             <p
-              className="mt-4 flex items-center gap-2 font-mono text-[10px] tracking-[0.08em] text-muted uppercase"
+              className="mt-4 flex items-center gap-2 text-xs text-muted"
               role="status"
             >
-              <Loader2 size={12} className="animate-spin text-accent" aria-hidden="true" />
+              <Loader2 size={16} className="animate-spin text-accent" aria-hidden="true" />
               Le tuteur rédige…
             </p>
           ) : null}
@@ -693,8 +693,8 @@ export function TutorTab({ chapterId, resources, presetResourceId, active = true
         <div className="space-y-4">
           <section className="panel p-4">
             <div className="flex items-center gap-2">
-              <MessageSquare size={14} className="text-accent" aria-hidden="true" />
-              <h3 className="font-mono text-[10px] font-semibold tracking-[0.16em] text-accent uppercase">
+              <MessageSquare size={16} className="text-accent" aria-hidden="true" />
+              <h3 className="font-display text-xl leading-snug font-medium text-fg">
                 Portée de la discussion
               </h3>
             </div>
@@ -726,7 +726,7 @@ export function TutorTab({ chapterId, resources, presetResourceId, active = true
                   ? 'Les extraits de toutes les ressources du chapitre sont fournis au tuteur.'
                   : 'Seuls les extraits de la ressource sélectionnée sont fournis au tuteur.'}
             </InlineNote>
-            <p className="mt-2 text-[11px] leading-relaxed text-muted">
+            <p className="mt-2 text-xs leading-relaxed text-muted">
               La portée est fixée à la création de la discussion et ne peut plus changer ensuite. Vous pourrez
               basculer entre explication et mode Indice / Socratique à tout moment.
             </p>
@@ -735,8 +735,8 @@ export function TutorTab({ chapterId, resources, presetResourceId, active = true
           <section className="panel p-4">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <History size={14} className="text-accent" aria-hidden="true" />
-                <h3 className="font-mono text-[10px] font-semibold tracking-[0.16em] text-accent uppercase">
+                <History size={16} className="text-accent" aria-hidden="true" />
+                <h3 className="font-display text-xl leading-snug font-medium text-fg">
                   Discussions
                 </h3>
               </div>
@@ -749,7 +749,7 @@ export function TutorTab({ chapterId, resources, presetResourceId, active = true
                 aria-label="Rafraîchir les discussions"
               >
                 <RefreshCw
-                  size={12}
+                  size={16}
                   className={threads.status === 'loading' ? 'animate-spin' : ''}
                   aria-hidden="true"
                 />
@@ -767,14 +767,14 @@ export function TutorTab({ chapterId, resources, presetResourceId, active = true
                     Impossible de charger les discussions : {threads.error?.message || 'erreur inconnue.'}
                   </InlineError>
                   <button type="button" className="btn btn-sm mt-2" onClick={() => loadThreads()}>
-                    <RefreshCw size={12} aria-hidden="true" />
+                    <RefreshCw size={16} aria-hidden="true" />
                     Réessayer
                   </button>
                 </div>
               ) : null}
 
               {threads.status === 'ready' && threads.items.length === 0 ? (
-                <p className="text-[12.5px] leading-relaxed text-muted">
+                <p className="text-dense leading-relaxed text-muted">
                   Aucune discussion pour cette portée. Écrivez votre premier message ci-dessous : le tuteur s’appuie
                   sur les extraits du cours et conserve l’historique de l’échange.
                 </p>
@@ -788,26 +788,26 @@ export function TutorTab({ chapterId, resources, presetResourceId, active = true
                         type="button"
                         onClick={() => openThread(item.id)}
                         disabled={openingId !== null}
-                        className="flex w-full items-center justify-between gap-3 border border-line bg-canvas/40 px-3 py-2 text-left transition-colors hover:border-accent/60 disabled:opacity-60"
+                        className="flex w-full items-center justify-between gap-3 rounded-lg border border-line bg-canvas/40 px-3 py-2 text-left transition-colors hover:border-accent/60 disabled:opacity-60"
                       >
                         <span className="min-w-0">
-                          <span className="block truncate text-[12.5px] font-medium text-fg">
+                          <span className="block truncate text-dense font-medium text-fg">
                             {item.title}
                           </span>
                           <span className="mt-1 flex flex-wrap items-center gap-1.5">
                             <span className={item.mode === 'socratic' ? 'chip chip-warn' : 'chip'}>
                               {item.mode === 'socratic' ? 'Indice / Socratique' : 'Explication'}
                             </span>
-                            <span className="font-mono text-[10px] text-dim">
+                            <span className="text-xs text-dim tabular-nums">
                               {formatDateTime(item.updatedAt)} · {pluralize(item.messageCount ?? 0, 'message')}
                             </span>
                           </span>
                         </span>
                         <span className="shrink-0">
                           {openingId === item.id ? (
-                            <Loader2 size={13} className="animate-spin text-accent" aria-hidden="true" />
+                            <Loader2 size={16} className="animate-spin text-accent" aria-hidden="true" />
                           ) : (
-                            <ChevronRight size={14} className="text-dim" aria-hidden="true" />
+                            <ChevronRight size={16} className="text-dim" aria-hidden="true" />
                           )}
                         </span>
                       </button>

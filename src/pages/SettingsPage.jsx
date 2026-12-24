@@ -61,7 +61,7 @@ function SavedStatusChip({ provider }) {
   if (!provider.enabled) {
     return (
       <span className="chip" title="Provider désactivé dans la configuration enregistrée">
-        <CircleDot size={11} aria-hidden="true" />
+        <CircleDot size={16} aria-hidden="true" />
         Désactivé
       </span>
     );
@@ -69,7 +69,7 @@ function SavedStatusChip({ provider }) {
   if (provider.ready) {
     return (
       <span className="chip chip-ok" title="Provider activé, configuré et prêt à répondre">
-        <Check size={11} aria-hidden="true" />
+        <Check size={16} aria-hidden="true" />
         Prêt
       </span>
     );
@@ -84,14 +84,14 @@ function SavedStatusChip({ provider }) {
             : `Clé absente dans .env (${provider.keyEnv})`
         }
       >
-        <KeyRound size={11} aria-hidden="true" />
+        <KeyRound size={16} aria-hidden="true" />
         Clé absente
       </span>
     );
   }
   return (
     <span className="chip chip-warn" title="Configuration incomplète">
-      <AlertTriangle size={11} aria-hidden="true" />
+      <AlertTriangle size={16} aria-hidden="true" />
       Incomplet
     </span>
   );
@@ -310,7 +310,7 @@ export function SettingsPage() {
     <PageContainer innerClassName="max-w-5xl">
       <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight text-fg sm:text-3xl">Paramètres IA</h1>
+          <h1 className="font-display text-3xl leading-tight font-medium text-fg sm:text-4xl">Paramètres IA</h1>
           <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-muted">
             Ajoutez des providers locaux ou distants (Google Gemini, DeepSeek, OpenAI, Ollama…), réglez l’ordre de
             bascule, les modèles et la température. Aucune clé n’est jamais affichée en clair.
@@ -331,12 +331,12 @@ export function SettingsPage() {
             disabled={busy || refreshing}
             title="Relire la configuration enregistrée"
           >
-            <RefreshCw size={13} className={refreshing ? 'animate-spin' : ''} aria-hidden="true" />
+            <RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} aria-hidden="true" />
             Recharger
           </button>
           {changes.dirty ? (
             <button type="button" className="btn btn-sm" onClick={handleReset} disabled={busy}>
-              <RotateCcw size={13} aria-hidden="true" />
+              <RotateCcw size={16} aria-hidden="true" />
               Annuler
             </button>
           ) : null}
@@ -347,9 +347,9 @@ export function SettingsPage() {
             disabled={!changes.dirty || busy}
           >
             {busy ? (
-              <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+              <Loader2 size={16} className="animate-spin" aria-hidden="true" />
             ) : (
-              <Save size={14} aria-hidden="true" />
+              <Save size={16} aria-hidden="true" />
             )}
             {busy ? 'Enregistrement…' : 'Enregistrer'}
           </button>
@@ -358,10 +358,10 @@ export function SettingsPage() {
 
       {changes.dirty ? (
         <div
-          className="mb-5 flex flex-wrap items-center gap-2 border border-warn/40 bg-warn/[0.06] px-4 py-2.5 text-xs text-warn"
+          className="mb-5 flex flex-wrap items-center gap-2 rounded-lg border border-warn/40 bg-warn/[0.06] px-4 py-2.5 text-xs text-warn"
           role="status"
         >
-          <Info size={14} className="shrink-0" aria-hidden="true" />
+          <Info size={16} className="shrink-0" aria-hidden="true" />
           <span>
             {changes.count} modification{changes.count > 1 ? 's' : ''} non enregistrée
             {changes.count > 1 ? 's' : ''}. Enregistrez pour les appliquer aux prochains appels IA.
@@ -372,9 +372,9 @@ export function SettingsPage() {
       {actionError ? (
         <div
           role="alert"
-          className="mb-5 flex items-start gap-2 border border-danger/40 bg-danger/[0.08] px-4 py-3 text-xs leading-relaxed text-danger"
+          className="mb-5 flex items-start gap-2 rounded-lg border border-danger/40 bg-danger/[0.08] px-4 py-3 text-xs leading-relaxed text-danger"
         >
-          <AlertTriangle size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
+          <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
           <span>{actionError}</span>
         </div>
       ) : null}
@@ -382,8 +382,8 @@ export function SettingsPage() {
       <section aria-label="Ordre d’activation des providers" className="mb-8">
         <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
           <div>
-            <h2 className="flex items-center gap-2 text-sm font-semibold tracking-tight text-fg">
-              <SlidersHorizontal size={15} className="text-accent" aria-hidden="true" />
+            <h2 className="flex items-center gap-2 font-display text-xl leading-snug font-medium text-fg">
+              <SlidersHorizontal size={16} className="text-accent" aria-hidden="true" />
               Ordre d’activation et bascule automatique
             </h2>
             <p className="mt-1 text-xs leading-relaxed text-muted">
@@ -401,7 +401,7 @@ export function SettingsPage() {
                 : 'Ajouter un provider local ou distant compatible OpenAI'
             }
           >
-            <Plus size={14} aria-hidden="true" />
+            <Plus size={16} aria-hidden="true" />
             Ajouter un provider
           </button>
         </div>
@@ -417,7 +417,7 @@ export function SettingsPage() {
               <li key={id} className={`panel ${providerDirty ? 'border-accent/50' : ''}`}>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-4 py-3">
                   <div className="min-w-0 flex-1">
-                    <h3 className="flex flex-wrap items-center gap-2 text-sm font-semibold text-fg">
+                    <h3 className="flex flex-wrap items-center gap-2 text-sm font-medium text-fg">
                       {saved.label}
                       {saved.custom ? (
                         <span
@@ -429,7 +429,7 @@ export function SettingsPage() {
                       ) : null}
                       {providerDirty ? <span className="chip chip-accent">Non enregistré</span> : null}
                     </h3>
-                    <p className="mt-0.5 text-[11.5px] text-dim">
+                    <p className="mt-0.5 text-xs text-dim">
                       {saved.id} ·{' '}
                       {saved.custom
                         ? saved.requiresKey
@@ -446,7 +446,7 @@ export function SettingsPage() {
                   <div className="flex flex-wrap items-center gap-2">
                     <SavedStatusChip provider={saved} />
                     <label
-                      className={`inline-flex cursor-pointer items-center gap-1.5 text-[11.5px] font-medium transition-colors ${
+                      className={`inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium transition-colors ${
                         next.enabled ? 'text-fg' : 'text-muted hover:text-fg'
                       } ${busy ? 'cursor-not-allowed opacity-55' : ''}`}
                       title="Activez ou désactivez ce provider dans l’ordre de bascule"
@@ -459,14 +459,14 @@ export function SettingsPage() {
                         disabled={busy}
                       />
                       <span
-                        className={`flex h-4 w-4 items-center justify-center rounded border transition-colors ${
+                        className={`flex h-5 w-5 items-center justify-center rounded-md border transition-colors ${
                           next.enabled
-                            ? 'border-transparent bg-accent-solid text-white'
+                            ? 'border-transparent bg-accent-solid text-on-accent'
                             : 'border-line-strong bg-canvas'
                         }`}
                         aria-hidden="true"
                       >
-                        {next.enabled ? <Check size={10} strokeWidth={3} /> : null}
+                        {next.enabled ? <Check size={16} /> : null}
                       </span>
                       {next.enabled ? 'Activé' : 'Activer'}
                     </label>
@@ -479,7 +479,7 @@ export function SettingsPage() {
                         title={`Prioriser ${saved.label}`}
                         aria-label={`Monter ${saved.label} dans l’ordre d’activation`}
                       >
-                        <ArrowUp size={13} aria-hidden="true" />
+                        <ArrowUp size={16} aria-hidden="true" />
                       </button>
                       <button
                         type="button"
@@ -489,7 +489,7 @@ export function SettingsPage() {
                         title={`Rétrograder ${saved.label}`}
                         aria-label={`Descendre ${saved.label} dans l’ordre d’activation`}
                       >
-                        <ArrowDown size={13} aria-hidden="true" />
+                        <ArrowDown size={16} aria-hidden="true" />
                       </button>
                     </div>
                     {saved.custom ? (
@@ -561,13 +561,13 @@ export function SettingsPage() {
                   </div>
                 </div>
 
-                <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-line px-4 py-2 text-[11px] text-dim">
+                <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-line px-4 py-2 text-xs text-dim">
                   <span className="inline-flex min-w-0 items-center gap-1.5">
-                    <Globe size={11} className="shrink-0" aria-hidden="true" />
+                    <Globe size={16} className="shrink-0" aria-hidden="true" />
                     <span className="break-all">{saved.baseUrl}</span>
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <KeyRound size={11} className="shrink-0" aria-hidden="true" />
+                    <KeyRound size={16} className="shrink-0" aria-hidden="true" />
                     {saved.requiresKey ? (
                       saved.custom ? (
                         <>
@@ -603,11 +603,11 @@ export function SettingsPage() {
 
       <section aria-label="Température" className="panel mb-8">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
-          <h2 className="flex items-center gap-2 text-sm font-semibold tracking-tight text-fg">
-            <Thermometer size={15} className="text-accent" aria-hidden="true" />
+          <h2 className="flex items-center gap-2 font-display text-xl leading-snug font-medium text-fg">
+            <Thermometer size={16} className="text-accent" aria-hidden="true" />
             Température de génération
           </h2>
-          <span className="font-mono text-sm font-semibold text-accent">
+          <span className="font-display text-xl leading-none font-medium text-accent tabular-nums">
             {formatTemperature(draft.temperature)}
           </span>
         </div>
@@ -626,7 +626,7 @@ export function SettingsPage() {
             disabled={busy}
             className="h-2 w-full cursor-pointer accent-accent disabled:cursor-not-allowed disabled:opacity-50"
           />
-          <div className="mt-1.5 flex justify-between text-[11px] text-dim">
+          <div className="mt-1.5 flex justify-between text-xs text-dim">
             <span>0 · déterministe</span>
             <span>1 · créatif</span>
             <span>2 · maximal</span>
@@ -640,7 +640,7 @@ export function SettingsPage() {
                   type="button"
                   onClick={() => setTemperature(preset.value)}
                   disabled={busy}
-                  className={`btn btn-sm ${active ? 'border-accent text-accent' : ''}`}
+                  className={`btn btn-sm ${active ? 'border-accent bg-accent-soft text-accent' : ''}`}
                   aria-pressed={active}
                 >
                   {preset.label} · {formatTemperature(preset.value)}
@@ -657,12 +657,12 @@ export function SettingsPage() {
 
       <details aria-label="Clés API et stockage des secrets" className="panel group">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 [&::-webkit-details-marker]:hidden">
-          <span className="flex items-center gap-2 text-sm font-semibold tracking-tight text-fg">
-            <KeyRound size={15} className="text-accent" aria-hidden="true" />
+          <span className="flex items-center gap-2 font-display text-xl leading-snug font-medium text-fg">
+            <KeyRound size={16} className="text-accent" aria-hidden="true" />
             Clés API et stockage des secrets
           </span>
           <ChevronRight
-            size={15}
+            size={16}
             className="text-dim transition-transform group-open:rotate-90"
             aria-hidden="true"
           />
@@ -675,10 +675,10 @@ export function SettingsPage() {
             ajoutés ici (Google Gemini, DeepSeek, OpenAI…) sont enregistrées dans la base SQLite locale et ne sont
             jamais renvoyées par l’API.
           </p>
-          <div className="overflow-x-auto border border-line">
+          <div className="overflow-x-auto rounded-[10px] border border-line">
             <table className="w-full border-collapse text-left">
               <thead>
-                <tr className="border-b border-line bg-surface text-[11px] text-muted">
+                <tr className="border-b border-line bg-surface text-xs text-muted">
                   <th className="px-3 py-2 font-medium">Provider</th>
                   <th className="px-3 py-2 font-medium">Stockage de la clé</th>
                   <th className="px-3 py-2 font-medium">État</th>
@@ -693,10 +693,10 @@ export function SettingsPage() {
                       <td className="px-3 py-2 text-fg">
                         {provider.label}
                         {provider.custom ? (
-                          <span className="ml-1.5 text-[10px] text-dim">ajouté</span>
+                          <span className="ml-1.5 text-xs text-dim">ajouté</span>
                         ) : null}
                       </td>
-                      <td className="px-3 py-2 font-mono text-[11px] text-muted">
+                      <td className="px-3 py-2 font-mono text-xs text-muted">
                         {provider.custom ? 'SQLite locale' : provider.keyEnv ?? '—'}
                       </td>
                       <td className="px-3 py-2">
@@ -720,7 +720,7 @@ export function SettingsPage() {
               </tbody>
             </table>
           </div>
-          <p className="text-[11px] text-dim">
+          <p className="text-xs text-dim">
             Seuls le nom de la variable, le stockage et la présence de la clé sont exposés. Modèle sans secrets :{' '}
             <code className="font-mono text-accent">.env.example</code>.
           </p>

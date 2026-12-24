@@ -8,9 +8,9 @@ import {
   Eye,
   History,
   Loader2,
+  Pilcrow,
   RefreshCw,
   RotateCcw,
-  Sparkles,
   Trophy,
   X,
   XCircle,
@@ -56,9 +56,9 @@ function ReviewCard({ question }) {
       : { label: 'Erreur', cls: 'chip chip-danger' };
 
   return (
-    <li className="border border-line bg-canvas/40 p-3.5">
+    <li className="rounded-lg border border-line bg-canvas/40 p-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-mono text-[10px] font-semibold tracking-[0.12em] text-dim uppercase">
+        <span className="text-xs font-medium text-dim tabular-nums">
           Question {question.position + 1} · {quizKindLabel(question.type)}
         </span>
         <span className={status.cls}>{status.label}</span>
@@ -80,18 +80,18 @@ function ReviewCard({ question }) {
             return (
               <li
                 key={index}
-                className={`flex items-start gap-2 border px-2.5 py-1.5 text-[12.5px] leading-relaxed ${cls}`}
+                className={`flex items-start gap-2 rounded-md border px-2.5 py-1.5 text-dense leading-relaxed ${cls}`}
               >
-                <span className="mt-0.5 shrink-0 font-mono text-[10px] text-dim">
+                <span className="mt-0.5 shrink-0 text-xs font-medium text-dim tabular-nums">
                   {answerMarker(question.type, index, option)}
                 </span>
                 <span className="min-w-0 flex-1 break-words">{option}</span>
                 {correct ? (
-                  <span className="shrink-0 font-mono text-[9.5px] tracking-[0.1em] text-ok uppercase">
+                  <span className="shrink-0 text-xs font-medium text-ok">
                     Attendue
                   </span>
                 ) : picked ? (
-                  <span className="shrink-0 font-mono text-[9.5px] tracking-[0.1em] text-danger uppercase">
+                  <span className="shrink-0 text-xs font-medium text-danger">
                     Votre choix
                   </span>
                 ) : null}
@@ -100,9 +100,9 @@ function ReviewCard({ question }) {
           })}
         </ul>
       ) : (
-        <dl className="mt-3 grid gap-2 text-[12.5px] sm:grid-cols-2">
+        <dl className="mt-3 grid gap-2 text-dense sm:grid-cols-2">
           <div>
-            <dt className="font-mono text-[10px] tracking-[0.1em] text-dim uppercase">Votre réponse</dt>
+            <dt className="text-xs text-dim">Votre réponse</dt>
             <dd className="mt-0.5 break-words text-fg">
               {question.answered ? (
                 question.feedback?.userAnswer ?? question.userAnswerLabel ?? '—'
@@ -112,12 +112,12 @@ function ReviewCard({ question }) {
             </dd>
           </div>
           <div>
-            <dt className="font-mono text-[10px] tracking-[0.1em] text-dim uppercase">Réponse attendue</dt>
+            <dt className="text-xs text-dim">Réponse attendue</dt>
             <dd className="mt-0.5 break-words text-fg">{question.feedback?.expected ?? '—'}</dd>
           </div>
           {Array.isArray(question.feedback?.acceptedAnswers) && question.feedback.acceptedAnswers.length > 1 ? (
             <div className="sm:col-span-2">
-              <dt className="font-mono text-[10px] tracking-[0.1em] text-dim uppercase">
+              <dt className="text-xs text-dim">
                 Autres réponses acceptées
               </dt>
               <dd className="mt-0.5 break-words text-muted">
@@ -129,14 +129,14 @@ function ReviewCard({ question }) {
       )}
 
       {question.feedback?.semantic ? (
-        <p className="mt-2 text-[11.5px] text-accent">
+        <p className="mt-2 text-xs text-accent">
           Réponse proche acceptée après vérification sémantique par l’IA.
         </p>
       ) : null}
 
       {question.feedback?.explanation ? (
         <div className="mt-3 border-t border-line pt-2.5">
-          <p className="font-mono text-[10px] font-semibold tracking-[0.14em] text-accent uppercase">
+          <p className="text-xs font-medium text-accent">
             Explication
           </p>
           <div className="mt-1">
@@ -445,8 +445,8 @@ export function QuizTab({ chapterId, resources, presetResourceIds, allowedKinds,
         <div className="space-y-4">
           <section className="panel p-4">
             <div className="flex items-center gap-2">
-              <Sparkles size={14} className="text-accent" aria-hidden="true" />
-              <h3 className="font-mono text-[10px] font-semibold tracking-[0.16em] text-accent uppercase">
+              <Pilcrow size={16} className="text-accent" aria-hidden="true" />
+              <h3 className="font-display text-xl leading-snug font-medium text-fg">
                 Nouvelle série
               </h3>
             </div>
@@ -466,18 +466,18 @@ export function QuizTab({ chapterId, resources, presetResourceIds, allowedKinds,
                         aria-pressed={active}
                         onClick={() => setKind(value)}
                         disabled={creating}
-                        className={`border px-3 py-2 text-left transition-colors disabled:opacity-60 ${
+                        className={`rounded-lg border px-3 py-2 text-left transition-colors disabled:opacity-60 ${
                           active
                             ? 'border-accent bg-accent/[0.08]'
                             : 'border-line bg-canvas/40 hover:border-line-strong'
                         }`}
                       >
                         <span
-                          className={`block text-[13px] font-medium ${active ? 'text-accent' : 'text-fg'}`}
+                          className={`block text-dense font-medium ${active ? 'text-accent' : 'text-fg'}`}
                         >
                           {option.label}
                         </span>
-                        <span className="mt-0.5 block text-[11px] leading-snug text-muted">
+                        <span className="mt-0.5 block text-xs leading-snug text-muted">
                           {option.hint}
                         </span>
                       </button>
@@ -507,9 +507,9 @@ export function QuizTab({ chapterId, resources, presetResourceIds, allowedKinds,
                           aria-pressed={active}
                           onClick={() => setQuestionCount(count)}
                           disabled={creating}
-                          className={`h-8 min-w-11 border px-3 font-mono text-[12px] font-medium transition-colors ${
+                          className={`h-8 min-w-11 rounded-lg border px-3 text-xs font-medium tabular-nums transition-colors ${
                             active
-                              ? 'border-accent-solid bg-accent-solid text-white'
+                              ? 'border-accent-solid bg-accent-solid text-on-accent'
                               : 'border-line bg-canvas/40 text-muted hover:border-line-strong hover:text-fg'
                           }`}
                         >
@@ -532,7 +532,7 @@ export function QuizTab({ chapterId, resources, presetResourceIds, allowedKinds,
                           aria-pressed={active}
                           onClick={() => setDifficulty(option.value)}
                           disabled={creating}
-                          className={`h-8 border px-3 text-[12px] font-medium transition-colors ${
+                          className={`h-8 rounded-lg border px-3 text-xs font-medium transition-colors ${
                             active
                               ? 'border-accent bg-accent/[0.12] text-accent'
                               : 'border-line bg-canvas/40 text-muted hover:border-line-strong hover:text-fg'
@@ -558,14 +558,14 @@ export function QuizTab({ chapterId, resources, presetResourceIds, allowedKinds,
                         aria-pressed={active}
                         onClick={() => setFeedbackMode(option.value)}
                         disabled={creating}
-                        className={`border px-3 py-2 text-left transition-colors disabled:opacity-60 ${
+                        className={`rounded-lg border px-3 py-2 text-left transition-colors disabled:opacity-60 ${
                           active
                             ? 'border-accent bg-accent/[0.08]'
                             : 'border-line bg-canvas/40 hover:border-line-strong'
                         }`}
                       >
                         <span
-                          className={`flex items-center gap-1.5 text-[12.5px] font-medium ${
+                          className={`flex items-center gap-1.5 text-dense font-medium ${
                             active ? 'text-accent' : 'text-fg'
                           }`}
                         >
@@ -575,7 +575,7 @@ export function QuizTab({ chapterId, resources, presetResourceIds, allowedKinds,
                           />
                           {option.label}
                         </span>
-                        <span className="mt-1 block text-[11px] leading-relaxed text-muted">
+                        <span className="mt-1 block text-xs leading-relaxed text-muted">
                           {option.hint}
                         </span>
                       </button>
@@ -595,13 +595,13 @@ export function QuizTab({ chapterId, resources, presetResourceIds, allowedKinds,
                   aria-busy={creating}
                 >
                   {creating ? (
-                    <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+                    <Loader2 size={16} className="animate-spin" aria-hidden="true" />
                   ) : (
-                    <Sparkles size={14} aria-hidden="true" />
+                    <Pilcrow size={16} aria-hidden="true" />
                   )}
                   {creating ? 'Génération en cours…' : 'Générer la série'}
                 </button>
-                <span className="font-mono text-[10px] text-dim">
+                <span className="text-xs text-dim tabular-nums">
                   {questionCount} questions · {difficultyLabel(difficulty).toLowerCase()} ·{' '}
                   {feedbackMode === 'immediate' ? 'correction immédiate' : 'correction en fin de série'}
                 </span>
@@ -612,8 +612,8 @@ export function QuizTab({ chapterId, resources, presetResourceIds, allowedKinds,
           <section className="panel p-4">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <History size={14} className="text-accent" aria-hidden="true" />
-                <h3 className="font-mono text-[10px] font-semibold tracking-[0.16em] text-accent uppercase">
+                <History size={16} className="text-accent" aria-hidden="true" />
+                <h3 className="font-display text-xl leading-snug font-medium text-fg">
                   Historique des séries
                 </h3>
               </div>
@@ -626,7 +626,7 @@ export function QuizTab({ chapterId, resources, presetResourceIds, allowedKinds,
                 aria-label="Rafraîchir l’historique des séries"
               >
                 <RefreshCw
-                  size={12}
+                  size={16}
                   className={history.status === 'loading' ? 'animate-spin' : ''}
                   aria-hidden="true"
                 />
@@ -645,7 +645,7 @@ export function QuizTab({ chapterId, resources, presetResourceIds, allowedKinds,
               ) : null}
 
               {history.status === 'ready' && visibleHistory.length === 0 ? (
-                <p className="text-[12.5px] leading-relaxed text-muted">
+                <p className="text-dense leading-relaxed text-muted">
                   Aucune série enregistrée pour cet onglet. Générez votre première série ci-dessus : elle
                   restera disponible ici pour être reprise ou relue.
                 </p>
@@ -661,11 +661,11 @@ export function QuizTab({ chapterId, resources, presetResourceIds, allowedKinds,
                           type="button"
                           onClick={() => openSession(item.id)}
                           disabled={openingId !== null}
-                          className="flex w-full items-center justify-between gap-3 border border-line bg-canvas/40 px-3 py-2 text-left transition-colors hover:border-accent/60 disabled:opacity-60"
+                          className="flex w-full items-center justify-between gap-3 rounded-lg border border-line bg-canvas/40 px-3 py-2 text-left transition-colors hover:border-accent/60 disabled:opacity-60"
                         >
                           <span className="min-w-0">
                             <span className="flex flex-wrap items-center gap-1.5">
-                              <span className="text-[12.5px] font-medium text-fg">
+                              <span className="text-dense font-medium text-fg">
                                 {quizKindLabel(item.kind)}
                               </span>
                               <span className="chip">{difficultyLabel(item.difficulty)}</span>
@@ -675,20 +675,20 @@ export function QuizTab({ chapterId, resources, presetResourceIds, allowedKinds,
                                 <span className="chip chip-accent">En cours</span>
                               )}
                             </span>
-                            <span className="mt-1 block font-mono text-[10px] text-dim">
+                            <span className="mt-1 block text-xs text-dim tabular-nums">
                               {formatDateTime(item.createdAt)} · {item.questionCount} questions ·{' '}
                               {item.answeredCount} répondue{item.answeredCount > 1 ? 's' : ''}
                               {item.xpEarned > 0 ? ` · +${item.xpEarned} XP` : ''}
                             </span>
                           </span>
                           <span className="flex shrink-0 items-center gap-2">
-                            <span className="font-mono text-[12px] text-accent">
+                            <span className="text-xs font-medium text-accent tabular-nums">
                               {item.correctCount}/{item.questionCount}
                             </span>
                             {openingId === item.id ? (
-                              <Loader2 size={13} className="animate-spin text-accent" aria-hidden="true" />
+                              <Loader2 size={16} className="animate-spin text-accent" aria-hidden="true" />
                             ) : (
-                              <ChevronRight size={14} className="text-dim" aria-hidden="true" />
+                              <ChevronRight size={16} className="text-dim" aria-hidden="true" />
                             )}
                           </span>
                         </button>
@@ -713,6 +713,7 @@ export function QuizTab({ chapterId, resources, presetResourceIds, allowedKinds,
       filter === 'wrong'
         ? session.questions.filter((question) => question.answered && !question.isCorrect)
         : session.questions;
+    const scoreProgress = Math.min(1, Math.max(0, (Number(results.scorePercent) || 0) / 100));
 
     return (
       <div className="h-full overflow-y-auto p-4 sm:p-5">
@@ -723,7 +724,7 @@ export function QuizTab({ chapterId, resources, presetResourceIds, allowedKinds,
               className="btn btn-ghost btn-sm -ml-2"
               onClick={leaveSession}
             >
-              <ArrowLeft size={13} aria-hidden="true" />
+              <ArrowLeft size={16} aria-hidden="true" />
               Retour aux séries
             </button>
             <GenerationBadge
@@ -737,14 +738,14 @@ export function QuizTab({ chapterId, resources, presetResourceIds, allowedKinds,
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="kicker">
-                  <Trophy size={12} aria-hidden="true" />
+                  <Trophy size={16} aria-hidden="true" />
                   Série terminée
                 </p>
-                <h3 className="mt-1.5 text-lg font-semibold tracking-tight text-fg">
+                <h3 className="mt-1.5 font-display text-2xl leading-snug font-medium text-fg">
                   {quizKindLabel(session.kind)}{' '}
                   <span className="font-normal text-muted">· {difficultyLabel(session.difficulty)}</span>
                 </h3>
-                <p className="mt-1 font-mono text-[10px] text-dim">
+                <p className="mt-1 text-xs text-dim tabular-nums">
                   {formatDateTime(session.completedAt ?? session.createdAt)} ·{' '}
                   {session.feedbackMode === 'immediate'
                     ? 'correction immédiate'
@@ -752,21 +753,21 @@ export function QuizTab({ chapterId, resources, presetResourceIds, allowedKinds,
                 </p>
               </div>
               <div className="text-right">
-                <p className="font-mono text-3xl leading-none font-semibold tracking-tight text-accent">
+                <p className="font-display text-4xl leading-none font-medium text-accent tabular-nums">
                   {results.scorePercent} %
                 </p>
-                <p className="mt-1 font-mono text-[10px] text-muted">
+                <p className="mt-1 text-xs text-muted tabular-nums">
                   {results.correctCount} / {results.total} bonnes réponses
                 </p>
               </div>
             </div>
 
-            <div className="mt-3 h-1.5 w-full overflow-hidden bg-line" aria-hidden="true">
+            <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-line" aria-hidden="true">
               <div
-                className={`h-full transition-[width] duration-300 ${
+                className={`h-full origin-left rounded-full transition-transform duration-500 ease-paper ${
                   results.scorePercent >= 50 ? 'bg-accent' : 'bg-warn'
                 }`}
-                style={{ width: `${Math.min(100, Math.max(0, results.scorePercent))}%` }}
+                style={{ transform: `scaleX(${scoreProgress})` }}
               />
             </div>
 
@@ -777,27 +778,27 @@ export function QuizTab({ chapterId, resources, presetResourceIds, allowedKinds,
                 ['Erreurs', String(results.wrongCount)],
                 ['Sans réponse', String(results.unansweredCount)],
               ].map(([label, value]) => (
-                <div key={label} className="border border-line bg-canvas/40 px-3 py-2">
-                  <dt className="font-mono text-[9.5px] tracking-[0.12em] text-dim uppercase">{label}</dt>
-                  <dd className="mt-0.5 font-mono text-[14px] font-semibold text-fg">{value}</dd>
+                <div key={label} className="rounded-lg border border-line bg-canvas/40 px-3 py-2">
+                  <dt className="text-xs text-dim">{label}</dt>
+                  <dd className="mt-0.5 font-display text-xl leading-none font-medium text-fg tabular-nums">{value}</dd>
                 </div>
               ))}
             </dl>
 
             <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-3">
               <button type="button" className="btn btn-primary" onClick={leaveSession}>
-                <RotateCcw size={13} aria-hidden="true" />
+                <RotateCcw size={16} aria-hidden="true" />
                 Nouvelle série
               </button>
               {session.xpEarned > 0 ? (
                 <span className="chip chip-ok">
-                  <Zap size={11} aria-hidden="true" />+{session.xpEarned} XP sur cette série
+                  <Zap size={16} aria-hidden="true" />+{session.xpEarned} XP sur cette série
                 </span>
               ) : (
-                <span className="font-mono text-[10px] text-dim">Aucun XP gagné sur cette série</span>
+                <span className="text-xs text-dim">Aucun XP gagné sur cette série</span>
               )}
               {lastXp > 0 ? (
-                <span className="font-mono text-[10px] text-dim">Dernière validation : +{lastXp} XP</span>
+                <span className="text-xs text-dim">Dernière validation : +{lastXp} XP</span>
               ) : null}
             </div>
           </section>
@@ -805,7 +806,7 @@ export function QuizTab({ chapterId, resources, presetResourceIds, allowedKinds,
           <section className="panel p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div
-                className="inline-flex border border-line bg-canvas/60 p-0.5"
+                className="inline-flex rounded-lg border border-line bg-canvas/60 p-0.5"
                 role="group"
                 aria-label="Filtrer les questions"
               >
@@ -820,8 +821,8 @@ export function QuizTab({ chapterId, resources, presetResourceIds, allowedKinds,
                       type="button"
                       aria-pressed={active}
                       onClick={() => setFilter(value)}
-                      className={`h-7 px-2.5 font-mono text-[10px] font-medium tracking-[0.04em] transition-colors ${
-                        active ? 'bg-accent-solid font-semibold text-white' : 'text-muted hover:text-fg'
+                      className={`h-7 rounded-md px-2.5 text-xs font-medium transition-colors ${
+                        active ? 'bg-accent-solid text-on-accent' : 'text-muted hover:text-fg'
                       }`}
                     >
                       {label}
@@ -829,11 +830,11 @@ export function QuizTab({ chapterId, resources, presetResourceIds, allowedKinds,
                   );
                 })}
               </div>
-              <span className="font-mono text-[10px] text-dim">Relecture complète</span>
+              <span className="text-xs text-dim">Relecture complète</span>
             </div>
 
             {filteredQuestions.length === 0 ? (
-              <p className="mt-3 border border-line bg-canvas/40 px-3 py-4 text-[12.5px] text-muted">
+              <p className="mt-3 rounded-lg border border-line bg-canvas/40 px-3 py-4 text-dense text-muted">
                 {filter === 'wrong'
                   ? 'Aucune erreur sur cette série. Toutes les réponses données étaient justes.'
                   : 'Aucune question dans cette série.'}
@@ -856,7 +857,7 @@ export function QuizTab({ chapterId, resources, presetResourceIds, allowedKinds,
       <div className="h-full overflow-y-auto p-4 sm:p-5">
         <InlineError>Cette série ne contient aucune question exploitable.</InlineError>
         <button type="button" className="btn mt-3" onClick={leaveSession}>
-          <ArrowLeft size={13} aria-hidden="true" />
+          <ArrowLeft size={16} aria-hidden="true" />
           Retour aux séries
         </button>
       </div>
@@ -883,7 +884,7 @@ export function QuizTab({ chapterId, resources, presetResourceIds, allowedKinds,
             onClick={leaveSession}
             title="La série reste disponible dans l’historique pour être reprise plus tard."
           >
-            <ArrowLeft size={13} aria-hidden="true" />
+            <ArrowLeft size={16} aria-hidden="true" />
             Retour aux séries
           </button>
           <GenerationBadge
@@ -902,7 +903,7 @@ export function QuizTab({ chapterId, resources, presetResourceIds, allowedKinds,
                 {session.feedbackMode === 'immediate' ? 'Correction immédiate' : 'Fin de série'}
               </span>
             </div>
-            <span className="font-mono text-[11px] text-muted">
+            <span className="text-xs text-muted tabular-nums">
               Question {safePosition + 1} / {session.questions.length}
               <span className="text-dim"> · </span>
               {session.feedbackMode === 'immediate'
@@ -928,15 +929,15 @@ export function QuizTab({ chapterId, resources, presetResourceIds, allowedKinds,
 
           <div className="mt-4 border-t border-line pt-4">
             <div className="flex items-start justify-between gap-2">
-              <p className="font-mono text-[10px] font-semibold tracking-[0.14em] text-dim uppercase">
+              <p className="text-xs font-medium text-dim">
                 Question {safePosition + 1}
               </p>
               {revealed ? (
                 <span className={current.isCorrect ? 'chip chip-ok' : 'chip chip-danger'}>
                   {current.isCorrect ? (
-                    <CheckCircle2 size={11} aria-hidden="true" />
+                    <CheckCircle2 size={16} aria-hidden="true" />
                   ) : (
-                    <XCircle size={11} aria-hidden="true" />
+                    <XCircle size={16} aria-hidden="true" />
                   )}
                   {current.isCorrect ? 'Correct' : 'Incorrect'}
                 </span>
@@ -972,10 +973,10 @@ export function QuizTab({ chapterId, resources, presetResourceIds, allowedKinds,
                         setSelected(index);
                         setActionError(null);
                       }}
-                      className={`flex w-full items-start gap-2.5 border px-3 py-2 text-left text-[13px] leading-relaxed transition-colors disabled:cursor-default ${cls}`}
+                      className={`flex w-full items-start gap-2.5 rounded-lg border px-3 py-2 text-left text-dense leading-relaxed transition-colors disabled:cursor-default ${cls}`}
                     >
                       <span
-                        className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center border font-mono text-[10px] font-semibold ${
+                        className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border text-xs font-medium tabular-nums ${
                           isCorrectOption
                             ? 'border-ok text-ok'
                             : isWrongPick
@@ -990,9 +991,9 @@ export function QuizTab({ chapterId, resources, presetResourceIds, allowedKinds,
                       </span>
                       <span className="min-w-0 flex-1 break-words">{option}</span>
                       {isCorrectOption ? (
-                        <Check size={14} className="mt-0.5 shrink-0 text-ok" aria-hidden="true" />
+                        <Check size={16} className="mt-0.5 shrink-0 text-ok" aria-hidden="true" />
                       ) : isWrongPick ? (
-                        <X size={14} className="mt-0.5 shrink-0 text-danger" aria-hidden="true" />
+                        <X size={16} className="mt-0.5 shrink-0 text-danger" aria-hidden="true" />
                       ) : null}
                     </button>
                   );
@@ -1023,17 +1024,17 @@ export function QuizTab({ chapterId, resources, presetResourceIds, allowedKinds,
                   spellCheck="false"
                 />
                 <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
-                  <label className="inline-flex items-center gap-1.5 text-[11px] text-muted">
+                  <label className="inline-flex items-center gap-1.5 text-xs text-muted">
                     <input
                       type="checkbox"
-                      className="h-3.5 w-3.5 accent-[var(--color-accent)]"
+                      className="h-4 w-4 accent-[var(--color-accent)]"
                       checked={semantic}
                       onChange={(event) => setSemantic(event.target.checked)}
                       disabled={answering}
                     />
                     Accepter une réponse proche équivalente (vérification IA)
                   </label>
-                  <span className="font-mono text-[10px] text-dim">
+                  <span className="text-xs text-dim tabular-nums">
                     {answerText.length} / {MAX_QUIZ_TEXT_CHARS}
                   </span>
                 </div>
@@ -1041,10 +1042,10 @@ export function QuizTab({ chapterId, resources, presetResourceIds, allowedKinds,
             ) : null}
 
             {revealed && current.feedback?.revealed ? (
-              <div className="mt-4 border border-line bg-surface/60 p-3.5">
+              <div className="mt-4 rounded-lg border border-line bg-surface/60 p-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p
-                    className={`font-mono text-[11px] font-semibold tracking-[0.12em] uppercase ${
+                    className={`text-xs font-medium ${
                       current.isCorrect ? 'text-ok' : 'text-danger'
                     }`}
                   >
@@ -1052,14 +1053,14 @@ export function QuizTab({ chapterId, resources, presetResourceIds, allowedKinds,
                   </p>
                   {lastXp > 0 ? (
                     <span className="chip chip-ok">
-                      <Zap size={11} aria-hidden="true" />+{lastXp} XP
+                      <Zap size={16} aria-hidden="true" />+{lastXp} XP
                     </span>
                   ) : null}
                 </div>
 
-                <dl className="mt-2 grid gap-2 text-[12.5px] sm:grid-cols-2">
+                <dl className="mt-2 grid gap-2 text-dense sm:grid-cols-2">
                   <div>
-                    <dt className="font-mono text-[10px] tracking-[0.1em] text-dim uppercase">
+                    <dt className="text-xs text-dim">
                       Votre réponse
                     </dt>
                     <dd className="mt-0.5 break-words text-fg">
@@ -1067,7 +1068,7 @@ export function QuizTab({ chapterId, resources, presetResourceIds, allowedKinds,
                     </dd>
                   </div>
                   <div>
-                    <dt className="font-mono text-[10px] tracking-[0.1em] text-dim uppercase">
+                    <dt className="text-xs text-dim">
                       Réponse attendue
                     </dt>
                     <dd className="mt-0.5 break-words text-fg">{current.feedback.expected ?? '—'}</dd>
@@ -1076,19 +1077,19 @@ export function QuizTab({ chapterId, resources, presetResourceIds, allowedKinds,
 
                 {Array.isArray(current.feedback.acceptedAnswers) &&
                 current.feedback.acceptedAnswers.length > 1 ? (
-                  <p className="mt-1.5 text-[11.5px] leading-relaxed text-muted">
+                  <p className="mt-1.5 text-xs leading-relaxed text-muted">
                     Autres réponses acceptées : {current.feedback.acceptedAnswers.slice(1).join(' · ')}
                   </p>
                 ) : null}
 
                 {current.feedback.semantic ? (
-                  <p className="mt-1.5 text-[11.5px] text-accent">
+                  <p className="mt-1.5 text-xs text-accent">
                     Réponse proche acceptée après vérification sémantique par l’IA.
                   </p>
                 ) : null}
 
                 <div className="mt-3 border-t border-line pt-3">
-                  <p className="font-mono text-[10px] font-semibold tracking-[0.14em] text-accent uppercase">
+                  <p className="text-xs font-medium text-accent">
                     Explication
                   </p>
                   <div className="mt-1.5">
@@ -1109,7 +1110,7 @@ export function QuizTab({ chapterId, resources, presetResourceIds, allowedKinds,
                   disabled={answering || finishing}
                 >
                   {hasRemaining ? 'Question suivante' : 'Voir les résultats'}
-                  <ArrowRight size={14} aria-hidden="true" />
+                  <ArrowRight size={16} aria-hidden="true" />
                 </button>
               ) : answered ? null : (
                 <button
@@ -1123,21 +1124,21 @@ export function QuizTab({ chapterId, resources, presetResourceIds, allowedKinds,
                   }
                 >
                   {answering ? (
-                    <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+                    <Loader2 size={16} className="animate-spin" aria-hidden="true" />
                   ) : (
-                    <Check size={14} aria-hidden="true" />
+                    <Check size={16} aria-hidden="true" />
                   )}
                   {answering ? 'Vérification…' : 'Valider'}
                 </button>
               )}
-              <span className="font-mono text-[10px] text-dim">Ctrl + Entrée pour valider</span>
+              <span className="text-xs text-dim">Ctrl + Entrée pour valider</span>
             </div>
           </div>
         </section>
 
         {session.feedbackMode === 'end' && !revealed ? (
-          <div className="flex flex-wrap items-center justify-between gap-2 border border-line bg-canvas/40 px-3.5 py-2.5">
-            <p className="text-[11.5px] leading-relaxed text-muted">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-canvas/40 px-3.5 py-2.5">
+            <p className="text-xs leading-relaxed text-muted">
               Les questions sans réponse comptent comme non réussies. La correction complète s’affiche
               à la fin de la série.
             </p>
@@ -1148,9 +1149,9 @@ export function QuizTab({ chapterId, resources, presetResourceIds, allowedKinds,
               disabled={finishing || answering}
             >
               {finishing ? (
-                <Loader2 size={13} className="animate-spin" aria-hidden="true" />
+                <Loader2 size={16} className="animate-spin" aria-hidden="true" />
               ) : (
-                <Eye size={13} aria-hidden="true" />
+                <Eye size={16} aria-hidden="true" />
               )}
               Terminer et voir la correction
             </button>

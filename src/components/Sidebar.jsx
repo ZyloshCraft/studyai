@@ -38,8 +38,26 @@ function readCollapsed() {
 const ROW_ACTIONS =
   'flex shrink-0 items-center gap-0.5 pr-0.5 transition-opacity lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100';
 
-const ICON_ACTION = 'flex h-6 w-6 items-center justify-center text-dim transition-colors hover:text-accent';
-const ICON_DANGER = 'flex h-6 w-6 items-center justify-center text-dim transition-colors hover:text-danger';
+const ICON_ACTION = 'flex h-7 w-7 items-center justify-center rounded-md text-dim transition-colors hover:bg-raised hover:text-accent';
+const ICON_DANGER = 'flex h-7 w-7 items-center justify-center rounded-md text-dim transition-colors hover:bg-raised hover:text-danger';
+
+function BrandMark() {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      className="h-5 w-5 shrink-0 text-accent"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <rect x="3.75" y="2.25" width="12.5" height="15.5" rx="1.5" />
+      <path d="M7 2.25v15.5" />
+    </svg>
+  );
+}
 
 function AiFooter() {
   const { ai, status, lastUsage } = useSettings();
@@ -84,7 +102,7 @@ function AiFooter() {
     >
       <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dot}`} aria-hidden="true" />
       <span className="min-w-0 flex-1 truncate">IA · {detail}</span>
-      <span className={`shrink-0 text-[11px] font-medium ${toneClass}`}>{toneLabel}</span>
+      <span className={`shrink-0 text-xs font-medium ${toneClass}`}>{toneLabel}</span>
     </Link>
   );
 }
@@ -98,10 +116,11 @@ function GamificationFooter() {
     return (
       <div aria-hidden="true">
         <div className="flex items-center justify-between gap-2">
-          <span className="h-2.5 w-16 animate-pulse rounded-full bg-line" />
-          <span className="h-2.5 w-9 animate-pulse rounded-full bg-line" />
+          <span className="h-2.5 w-16 rounded-full bg-line" />
+          <span className="h-2.5 w-9 rounded-full bg-line" />
         </div>
-        <div className="mt-2 h-1 w-full rounded-full bg-line" />
+        <div className="mt-2 h-1.5 w-full rounded-full bg-line" />
+        <div className="mt-2 h-2.5 w-24 rounded-full bg-line" />
       </div>
     );
   }
@@ -113,7 +132,8 @@ function GamificationFooter() {
   const xpForNextLevel = Number.isFinite(summary.xpForNextLevel) ? Math.max(1, summary.xpForNextLevel) : 1;
   const xpRemaining = Number.isFinite(summary.xpRemaining) ? Math.max(0, summary.xpRemaining) : 0;
   const rawProgress = Number.isFinite(summary.progress) ? summary.progress : 0;
-  const percent = Math.round(Math.min(1, Math.max(0, rawProgress)) * 100);
+  const progress = Math.min(1, Math.max(0, rawProgress));
+  const percent = Math.round(progress * 100);
   const streakTitle =
     streak > 0
       ? `Série de ${streak} jour${streak > 1 ? 's' : ''} consécutif${streak > 1 ? 's' : ''}`
@@ -123,17 +143,17 @@ function GamificationFooter() {
     <div role="group" aria-label="Progression de révision">
       <div className="flex items-center justify-between gap-2">
         <span
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-muted"
           title={`Niveau ${level} · ${formatNumber(totalXp)} XP au total`}
         >
-          <Trophy size={11} className="text-accent" aria-hidden="true" />
+          <Trophy size={16} className="text-accent" aria-hidden="true" />
           Niveau {level}
         </span>
         <span
-          className={`inline-flex items-center gap-1 text-xs ${streak > 0 ? 'text-warn' : 'text-dim'}`}
+          className={`inline-flex items-center gap-1 text-xs tabular-nums ${streak > 0 ? 'text-warn' : 'text-dim'}`}
           title={streakTitle}
         >
-          <Flame size={11} aria-hidden="true" />
+          <Flame size={16} aria-hidden="true" />
           {streak} j
           <span className="sr-only"> de série</span>
         </span>
@@ -147,9 +167,12 @@ function GamificationFooter() {
         aria-valuenow={percent}
         title={`${formatNumber(xpIntoLevel)} / ${formatNumber(xpForNextLevel)} XP dans le niveau ${level}`}
       >
-        <div className="h-full rounded-full bg-accent transition-[width] duration-300" style={{ width: `${percent}%` }} />
+        <div
+          className="h-full origin-left rounded-full bg-accent transition-transform duration-500 ease-paper"
+          style={{ transform: `scaleX(${progress})` }}
+        />
       </div>
-      <p className="mt-1.5 text-[11px] text-dim">
+      <p className="mt-1.5 text-xs text-dim tabular-nums">
         {formatNumber(totalXp)} XP
         {xpRemaining > 0 ? ` · ${formatNumber(xpRemaining)} XP avant N${level + 1}` : ''}
       </p>
@@ -186,13 +209,13 @@ function SidebarBody({ onNavigate, onClose }) {
       to={to}
       onClick={onNavigate}
       aria-current={active ? 'page' : undefined}
-      className={`mx-2 flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13.5px] transition-colors ${
+      className={`mx-2 flex h-9 items-center gap-2.5 rounded-lg px-3 text-sm transition-colors ${
         active
-          ? 'bg-accent/10 font-semibold text-accent'
+          ? 'bg-accent-soft font-medium text-accent'
           : 'text-muted hover:bg-surface hover:text-fg'
       }`}
     >
-      <Icon size={15} className={active ? 'text-accent' : 'text-dim'} aria-hidden="true" />
+      <Icon size={16} className={active ? 'text-accent' : 'text-dim'} aria-hidden="true" />
       {label}
     </Link>
   );
@@ -201,15 +224,8 @@ function SidebarBody({ onNavigate, onClose }) {
     <div className="flex h-full min-h-0 w-full flex-col bg-panel">
       <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-line px-4">
         <Link to="/" onClick={onNavigate} className="flex min-w-0 items-center gap-2.5">
-          <span
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-accent-solid text-sm font-bold text-white shadow-sm shadow-blue-900/30"
-            aria-hidden="true"
-          >
-            S
-          </span>
-          <span className="flex min-w-0 items-center">
-            <span className="text-[15px] font-semibold tracking-tight text-fg">StudyAI</span>
-          </span>
+          <BrandMark />
+          <span className="font-display text-lg leading-none font-medium text-fg">StudyAI</span>
         </Link>
         {onClose ? (
           <button
@@ -230,7 +246,7 @@ function SidebarBody({ onNavigate, onClose }) {
 
       <div className="flex min-h-0 flex-1 flex-col">
         <div className="flex shrink-0 items-center justify-between gap-2 px-4 pt-3 pb-1.5">
-          <span className="text-[11.5px] font-medium text-dim">Bibliothèque</span>
+          <span className="text-xs font-medium text-dim">Bibliothèque</span>
           <button
             type="button"
             onClick={() => ui.openSubjectModal()}
@@ -238,7 +254,7 @@ function SidebarBody({ onNavigate, onClose }) {
             title="Nouvelle matière"
             aria-label="Nouvelle matière"
           >
-            <Plus size={13} aria-hidden="true" />
+            <Plus size={16} aria-hidden="true" />
           </button>
         </div>
 
@@ -248,7 +264,7 @@ function SidebarBody({ onNavigate, onClose }) {
           ) : null}
 
           {status === 'error' && subjects.length === 0 ? (
-            <div className="mx-1 rounded-xl border border-danger/25 bg-danger/[0.05] px-3 py-2.5">
+            <div className="mx-1 rounded-lg border border-line bg-surface px-3 py-2.5">
               <p className="text-xs text-danger">Bibliothèque indisponible.</p>
               <button type="button" className="btn btn-sm mt-2" onClick={reload}>
                 Réessayer
@@ -266,7 +282,7 @@ function SidebarBody({ onNavigate, onClose }) {
                 className="btn btn-primary btn-sm mt-3"
                 onClick={() => ui.openSubjectModal()}
               >
-                <Plus size={12} aria-hidden="true" />
+                <Plus size={16} aria-hidden="true" />
                 Créer une matière
               </button>
             </div>
@@ -285,39 +301,37 @@ function SidebarBody({ onNavigate, onClose }) {
               return (
                 <li key={subject.id}>
                   <div
-                    className={`group mx-1 flex items-center gap-0.5 rounded-lg pr-1 transition-colors ${
-                      subjectActive
-                        ? 'bg-accent/10'
-                        : 'hover:bg-surface'
+                    className={`group mx-1 flex min-h-9 items-center gap-0.5 rounded-lg pr-1 transition-colors ${
+                      subjectActive ? 'bg-accent-soft' : 'hover:bg-surface'
                     }`}
                   >
                     <button
                       type="button"
                       onClick={() => toggleSubject(subject.id)}
-                      className="flex h-7 w-6 shrink-0 items-center justify-center text-dim transition-colors hover:text-fg"
+                      className="flex h-9 w-6 shrink-0 items-center justify-center text-dim transition-colors hover:text-fg"
                       aria-label={isCollapsed ? `Déplier ${subject.name}` : `Replier ${subject.name}`}
                       aria-expanded={!isCollapsed}
                       disabled={chapters.length === 0}
                     >
                       {chapters.length === 0 ? (
-                        <span className="block h-1 w-1 bg-line-strong" aria-hidden="true" />
+                        <span className="block h-1 w-1 rounded-full bg-line-strong" aria-hidden="true" />
                       ) : isCollapsed ? (
-                        <ChevronRight size={13} aria-hidden="true" />
+                        <ChevronRight size={16} aria-hidden="true" />
                       ) : (
-                        <ChevronDown size={13} aria-hidden="true" />
+                        <ChevronDown size={16} aria-hidden="true" />
                       )}
                     </button>
                     <Link
                       to={`/subjects/${subject.id}`}
                       onClick={onNavigate}
                       aria-current={subjectActive ? 'page' : undefined}
-                      className={`flex min-w-0 flex-1 items-center gap-2 py-1.5 text-[13px] ${
+                      className={`flex min-w-0 flex-1 items-center gap-2 py-1.5 text-sm ${
                         subjectContains ? 'font-medium text-fg' : 'text-muted hover:text-fg'
                       }`}
                       title={subject.name}
                     >
                       <Folder
-                        size={14}
+                        size={16}
                         className={`shrink-0 ${subjectActive ? 'text-accent' : 'text-dim'}`}
                         aria-hidden="true"
                       />
@@ -331,7 +345,7 @@ function SidebarBody({ onNavigate, onClose }) {
                         title={`Nouveau chapitre dans ${subject.name}`}
                         aria-label={`Nouveau chapitre dans ${subject.name}`}
                       >
-                        <Plus size={13} aria-hidden="true" />
+                        <Plus size={16} aria-hidden="true" />
                       </button>
                       <button
                         type="button"
@@ -340,7 +354,7 @@ function SidebarBody({ onNavigate, onClose }) {
                         title={`Renommer ${subject.name}`}
                         aria-label={`Renommer ${subject.name}`}
                       >
-                        <Pencil size={12} aria-hidden="true" />
+                        <Pencil size={16} aria-hidden="true" />
                       </button>
                     </div>
                   </div>
@@ -356,23 +370,21 @@ function SidebarBody({ onNavigate, onClose }) {
                         return (
                           <li key={chapter.id}>
                             <div
-                              className={`group mx-1 flex items-center gap-0.5 rounded-lg pr-1 pl-4 transition-colors ${
-                                chapterActive
-                                  ? 'bg-accent/10'
-                                  : 'hover:bg-surface'
+                              className={`group mx-1 flex min-h-9 items-center gap-0.5 rounded-lg pr-1 pl-4 transition-colors ${
+                                chapterActive ? 'bg-accent-soft' : 'hover:bg-surface'
                               }`}
                             >
                               <Link
                                 to={`/chapters/${chapter.id}`}
                                 onClick={onNavigate}
                                 aria-current={chapterActive ? 'page' : undefined}
-                                className={`flex min-w-0 flex-1 items-center gap-2 py-1.5 pl-2 text-[12.5px] ${
+                                className={`flex min-w-0 flex-1 items-center gap-2 py-1.5 pl-2 text-dense ${
                                   chapterContains ? 'font-medium text-fg' : 'text-muted hover:text-fg'
                                 }`}
                                 title={chapter.title}
                               >
                                 <BookOpen
-                                  size={13}
+                                  size={16}
                                   className={`shrink-0 ${chapterActive ? 'text-accent' : 'text-dim'}`}
                                   aria-hidden="true"
                                 />
@@ -386,7 +398,7 @@ function SidebarBody({ onNavigate, onClose }) {
                                   title={`Importer dans ${chapter.title}`}
                                   aria-label={`Importer une ressource dans ${chapter.title}`}
                                 >
-                                  <Upload size={12} aria-hidden="true" />
+                                  <Upload size={16} aria-hidden="true" />
                                 </button>
                                 <button
                                   type="button"
@@ -395,7 +407,7 @@ function SidebarBody({ onNavigate, onClose }) {
                                   title={`Modifier ${chapter.title}`}
                                   aria-label={`Modifier le chapitre ${chapter.title}`}
                                 >
-                                  <Pencil size={12} aria-hidden="true" />
+                                  <Pencil size={16} aria-hidden="true" />
                                 </button>
                               </div>
                             </div>
@@ -408,23 +420,21 @@ function SidebarBody({ onNavigate, onClose }) {
                                   return (
                                     <li key={resource.id}>
                                       <div
-                                        className={`group mx-1 flex items-center gap-0.5 rounded-lg pr-1 transition-colors ${
-                                          active
-                                            ? 'bg-accent/10'
-                                            : 'hover:bg-surface'
+                                        className={`group mx-1 flex min-h-9 items-center gap-0.5 rounded-lg pr-1 transition-colors ${
+                                          active ? 'bg-accent-soft' : 'hover:bg-surface'
                                         }`}
                                       >
                                         <Link
                                           to={`/resources/${resource.id}`}
                                           onClick={onNavigate}
                                           aria-current={active ? 'page' : undefined}
-                                          className={`flex min-w-0 flex-1 items-center gap-2 py-1.5 pl-3 text-[12px] ${
+                                          className={`flex min-w-0 flex-1 items-center gap-2 py-1.5 pl-3 text-dense ${
                                             active ? 'font-medium text-fg' : 'text-muted hover:text-fg'
                                           }`}
                                           title={resource.title}
                                         >
                                           <Icon
-                                            size={12}
+                                            size={16}
                                             className={`shrink-0 ${active ? 'text-accent' : 'text-dim'}`}
                                             aria-hidden="true"
                                           />
@@ -438,7 +448,7 @@ function SidebarBody({ onNavigate, onClose }) {
                                             title={`Modifier ${resource.title}`}
                                             aria-label={`Modifier la ressource ${resource.title}`}
                                           >
-                                            <Pencil size={11} aria-hidden="true" />
+                                            <Pencil size={16} aria-hidden="true" />
                                           </button>
                                           <button
                                             type="button"
@@ -447,7 +457,7 @@ function SidebarBody({ onNavigate, onClose }) {
                                             title={`Supprimer ${resource.title}`}
                                             aria-label={`Supprimer la ressource ${resource.title}`}
                                           >
-                                            <Trash2 size={11} aria-hidden="true" />
+                                            <Trash2 size={16} aria-hidden="true" />
                                           </button>
                                         </div>
                                       </div>
@@ -460,7 +470,7 @@ function SidebarBody({ onNavigate, onClose }) {
                                 <button
                                   type="button"
                                   onClick={() => ui.openImportModal({ chapterId: chapter.id })}
-                                  className="py-1 text-[11px] text-dim transition-colors hover:text-accent"
+                                  className="py-1 text-xs text-dim transition-colors hover:text-accent"
                                 >
                                   + Importer une ressource
                                 </button>
@@ -477,7 +487,7 @@ function SidebarBody({ onNavigate, onClose }) {
                       <button
                         type="button"
                         onClick={() => ui.openChapterModal({ subjectId: subject.id })}
-                        className="py-1 text-[11px] text-dim transition-colors hover:text-accent"
+                        className="py-1 text-xs text-dim transition-colors hover:text-accent"
                       >
                         + Ajouter un chapitre
                       </button>
@@ -519,18 +529,18 @@ export function Sidebar() {
 
   return (
     <>
-      <aside className="hidden h-full w-72 shrink-0 border-r border-line lg:flex" aria-label="Bibliothèque">
+      <aside className="hidden h-full w-[17rem] shrink-0 border-r border-line lg:flex" aria-label="Bibliothèque">
         <SidebarBody />
       </aside>
 
       {sidebarOpen ? (
         <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation">
           <div
-            className="anim-fade absolute inset-0 bg-slate-900/40 backdrop-blur-[2px]"
+            className="anim-fade absolute inset-0 bg-black/40 backdrop-blur-[2px]"
             onClick={() => setSidebarOpen(false)}
             aria-hidden="true"
           />
-          <div className="anim-slide-in relative flex h-full w-[min(20rem,88vw)] flex-col border-r border-line-strong bg-panel shadow-2xl shadow-slate-900/20">
+          <div className="anim-slide-in relative flex h-full w-[min(20rem,88vw)] flex-col border-r border-line-strong bg-panel shadow-xl">
             <SidebarBody onNavigate={() => setSidebarOpen(false)} onClose={() => setSidebarOpen(false)} />
           </div>
         </div>

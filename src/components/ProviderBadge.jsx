@@ -13,7 +13,7 @@ export function ProviderBadge() {
   if (status === 'loading') {
     return (
       <span className="chip hidden sm:inline-flex" title="Chargement de la configuration IA">
-        <CircleDot size={11} className="animate-pulse" aria-hidden="true" />
+        <CircleDot size={16} aria-hidden="true" />
         IA…
       </span>
     );
@@ -26,7 +26,7 @@ export function ProviderBadge() {
         className="chip chip-danger max-w-[9rem] sm:max-w-none"
         title="Configuration IA indisponible"
       >
-        <CircleDot size={11} className="shrink-0" aria-hidden="true" />
+        <CircleDot size={16} className="shrink-0" aria-hidden="true" />
         <span className="truncate">IA hors ligne</span>
       </Link>
     );
@@ -39,11 +39,11 @@ export function ProviderBadge() {
         className="chip chip-accent min-w-0 max-w-[8.5rem] overflow-hidden sm:max-w-[22rem]"
         title={`Dernier appel IA : ${lastUsage.providerLabel} (${lastUsage.model})`}
       >
-        <Activity size={11} className="shrink-0" aria-hidden="true" />
+        <Activity size={16} className="shrink-0" aria-hidden="true" />
         <span className="truncate">{lastUsage.providerLabel}</span>
         <span className="hidden truncate text-accent/70 md:inline">· {lastUsage.model}</span>
         {lastUsage.usedFallback ? (
-          <span className="shrink-0 border border-warn/50 px-1 text-warn">SECOURS</span>
+          <span className="shrink-0 rounded border border-warn/50 px-1.5 text-warn">Secours</span>
         ) : null}
       </Link>
     );
@@ -60,7 +60,7 @@ export function ProviderBadge() {
         className="chip chip-warn max-w-[9rem] sm:max-w-none"
         title="Aucun provider IA prêt : renseignez les clés dans .env, ajoutez un provider ou activez-en un dans Paramètres IA"
       >
-        <CircleDot size={11} className="shrink-0" aria-hidden="true" />
+        <CircleDot size={16} className="shrink-0" aria-hidden="true" />
         <span className="truncate">IA à configurer</span>
       </Link>
     );

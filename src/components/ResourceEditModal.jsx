@@ -126,7 +126,7 @@ export function ResourceEditModal({ resourceId }) {
               className="btn btn-primary"
               disabled={busy || !dirty}
             >
-              {busy ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : null}
+              {busy ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : null}
               Enregistrer
             </button>
           </>
@@ -195,7 +195,7 @@ export function ResourceEditModal({ resourceId }) {
                 <label className="label !mb-0" htmlFor="resource-edit-content">
                   Contenu texte (Markdown)
                 </label>
-                <span className="font-mono text-[10px] text-dim">
+                <span className="text-xs text-dim tabular-nums">
                   {formatNumber(content.length)} / {formatNumber(MAX_CONTENT)}
                 </span>
               </div>
@@ -211,13 +211,13 @@ export function ResourceEditModal({ resourceId }) {
                 spellCheck="false"
                 disabled={busy}
               />
-              <p className="mt-1.5 text-[11px] leading-relaxed text-dim">
+              <p className="mt-1.5 text-xs leading-relaxed text-dim">
                 Modifier le contenu remplace le texte extrait/collé et reconstruit les extraits indexés. Le fichier
                 d’origine, s’il existe, n’est pas modifié.
               </p>
             </div>
           ) : (
-            <div className="border border-line bg-surface px-3 py-2.5 text-xs leading-relaxed text-muted">
+            <div className="rounded-lg border border-line bg-surface px-3 py-2.5 text-xs leading-relaxed text-muted">
               {resource.hasFile
                 ? "Aucun texte n’a été extrait de ce fichier : seuls le titre et le type sont modifiables. Le fichier d’origine reste consultable dans le lecteur."
                 : 'Aucun contenu texte à modifier pour cette ressource.'}

@@ -18,7 +18,7 @@ export function ResourceChecklist({ resources, selected, onChange, disabled = fa
 
   if (resources.length === 0) {
     return (
-      <div className="border border-line bg-canvas/60 px-3 py-2 text-[12px] leading-relaxed text-muted">
+      <div className="rounded-lg border border-line bg-canvas/60 px-3 py-2 text-xs leading-relaxed text-muted">
         Ce chapitre ne contient aucune ressource. Importez un cours pour lancer la génération.
       </div>
     );
@@ -33,20 +33,20 @@ export function ResourceChecklist({ resources, selected, onChange, disabled = fa
             type="button"
             onClick={toggleAll}
             disabled={disabled}
-            className="font-mono text-[10px] tracking-[0.08em] text-accent uppercase transition-colors hover:text-accent-strong disabled:cursor-not-allowed disabled:opacity-45"
+            className="text-xs font-medium text-accent transition-colors hover:text-accent-strong disabled:cursor-not-allowed disabled:opacity-45"
           >
             {allSelected ? 'Tout décocher' : 'Tout cocher'}
           </button>
         ) : null}
       </div>
-      <ul className="max-h-40 space-y-1 overflow-y-auto border border-line bg-canvas/50 p-1.5">
+      <ul className="max-h-40 space-y-1 overflow-y-auto rounded-lg border border-line bg-canvas/50 p-1.5">
         {resources.map((resource) => {
           const Icon = resourceTypeIcon(resource.type);
           const checked = selected.has(resource.id);
           return (
             <li key={resource.id}>
               <label
-                className={`flex items-start gap-2 border px-2 py-1.5 text-[12.5px] transition-colors ${
+                className={`flex items-start gap-2 rounded-md border px-2 py-1.5 text-dense transition-colors ${
                   checked
                     ? 'border-accent/40 bg-accent/[0.06] text-fg'
                     : 'border-transparent text-muted hover:text-fg'
@@ -54,19 +54,19 @@ export function ResourceChecklist({ resources, selected, onChange, disabled = fa
               >
                 <input
                   type="checkbox"
-                  className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-[var(--color-accent)]"
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--color-accent)]"
                   checked={checked}
                   onChange={() => toggle(resource.id)}
                   disabled={disabled}
                 />
-                <Icon size={13} className="mt-0.5 shrink-0 text-accent" aria-hidden="true" />
+                <Icon size={16} className="mt-0.5 shrink-0 text-accent" aria-hidden="true" />
                 <span className="min-w-0 break-words">{resource.title}</span>
               </label>
             </li>
           );
         })}
       </ul>
-      {hint ? <p className="mt-1.5 text-[11px] leading-relaxed text-dim">{hint}</p> : null}
+      {hint ? <p className="mt-1.5 text-xs leading-relaxed text-dim">{hint}</p> : null}
     </div>
   );
 }
@@ -77,9 +77,9 @@ export function InlineError({ children, className = '' }) {
   return (
     <div
       role="alert"
-      className={`flex items-start gap-2 border border-danger/40 bg-danger/[0.08] px-3 py-2 text-[12.5px] leading-relaxed break-words text-danger ${className}`}
+      className={`flex items-start gap-2 rounded-lg border border-danger/40 bg-danger/[0.08] px-3 py-2 text-dense leading-relaxed break-words text-danger ${className}`}
     >
-      <AlertTriangle size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
+      <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
       <span className="min-w-0">{children}</span>
     </div>
   );
@@ -89,7 +89,7 @@ export function InlineError({ children, className = '' }) {
 export function InlineNote({ children, className = '' }) {
   if (!children) return null;
   return (
-    <div className={`border border-line bg-canvas/50 px-3 py-2 text-[11.5px] leading-relaxed text-muted ${className}`}>
+    <div className={`rounded-lg border border-line bg-canvas/50 px-3 py-2 text-xs leading-relaxed text-muted ${className}`}>
       {children}
     </div>
   );

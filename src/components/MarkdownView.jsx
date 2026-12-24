@@ -31,7 +31,7 @@ const COMPONENTS = {
       >
         {children}
         {external ? (
-          <ExternalLink size={11} className="ml-1 inline-block align-baseline" aria-hidden="true" />
+          <ExternalLink size={16} className="ml-1 inline-block align-baseline" aria-hidden="true" />
         ) : null}
       </a>
     );

@@ -17,7 +17,7 @@ export function ResourceTypeBadge({ type, short = false, className = '' }) {
   const Icon = resourceTypeIcon(type);
   return (
     <span className={`chip chip-accent ${className}`} title={`Type : ${meta.label}`}>
-      <Icon size={11} aria-hidden="true" />
+      <Icon size={16} aria-hidden="true" />
       {short ? meta.short : meta.label}
     </span>
   );

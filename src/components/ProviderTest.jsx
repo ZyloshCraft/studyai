@@ -10,7 +10,7 @@ import { api } from '../lib/api.js';
 function AttemptsList({ attempts }) {
   if (!Array.isArray(attempts) || attempts.length === 0) return null;
   return (
-    <ul className="mt-2 space-y-1 border-t border-line pt-2 font-mono text-[10px] text-muted">
+    <ul className="mt-2 space-y-1 border-t border-line pt-2 text-xs text-muted">
       {attempts.map((attempt, index) => (
         <li key={index} className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
           <span className="text-fg">{attempt.providerLabel ?? attempt.provider ?? 'Provider'}</span>
@@ -78,47 +78,47 @@ export function ProviderTest({ provider }) {
           }
         >
           {phase === 'testing' ? (
-            <Loader2 size={13} className="animate-spin" aria-hidden="true" />
+            <Loader2 size={16} className="animate-spin" aria-hidden="true" />
           ) : (
-            <PlugZap size={13} aria-hidden="true" />
+            <PlugZap size={16} aria-hidden="true" />
           )}
           {phase === 'testing' ? 'Test en cours…' : 'Tester la connexion'}
         </button>
       </div>
 
       {phase === 'testing' ? (
-        <p className="mt-2 font-mono text-[11px] text-muted" role="status">
+        <p className="mt-2 text-xs text-muted" role="status">
           Appel de {provider.label} ({provider.model})…
         </p>
       ) : null}
 
       {succeeded ? (
-        <div className="mt-2 border border-ok/40 bg-ok/[0.06] px-3 py-2.5" role="status">
-          <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-ok">
-            <CheckCircle2 size={14} aria-hidden="true" />
+        <div className="mt-2 rounded-lg border border-ok/40 bg-ok/[0.06] px-3 py-2.5" role="status">
+          <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-ok">
+            <CheckCircle2 size={16} aria-hidden="true" />
             Connexion OK
-            <span className="font-mono font-normal text-muted">
+            <span className="font-normal text-muted">
               {result.model} · {result.latencyMs} ms
             </span>
           </div>
           {result.reply ? (
-            <p className="mt-1 truncate font-mono text-[11px] text-muted">Réponse : « {result.reply} »</p>
+            <p className="mt-1 truncate text-xs text-muted">Réponse : « {result.reply} »</p>
           ) : null}
           <AttemptsList attempts={result.attempts} />
         </div>
       ) : null}
 
       {failed ? (
-        <div className="mt-2 border border-danger/40 bg-danger/[0.07] px-3 py-2.5" role="alert">
-          <div className="flex items-start gap-2 text-xs font-semibold text-danger">
-            <XCircle size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
+        <div className="mt-2 rounded-lg border border-danger/40 bg-danger/[0.07] px-3 py-2.5" role="alert">
+          <div className="flex items-start gap-2 text-xs font-medium text-danger">
+            <XCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
             <div className="min-w-0">
               <p>Échec de la connexion</p>
               <p className="mt-1 font-normal break-words text-danger/90">
                 {error?.message || result?.error?.message || 'Erreur inconnue.'}
               </p>
               {result?.error?.code || error?.code ? (
-                <p className="mt-1 font-mono text-[10px] font-normal text-muted">
+                <p className="mt-1 text-muted">
                   Code : {result?.error?.code || error?.code}
                   {result?.latencyMs ? ` · ${result.latencyMs} ms` : ''}
                 </p>

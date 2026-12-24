@@ -226,7 +226,7 @@ export function CommandPalette() {
 
   return createPortal(
     <div
-      className="anim-fade fixed inset-0 z-[70] flex items-start justify-center bg-slate-900/40 px-3 pt-[10vh] backdrop-blur-[2px] sm:px-4"
+      className="anim-fade fixed inset-0 z-[70] flex items-start justify-center bg-black/40 px-3 pt-[10vh] backdrop-blur-[2px] sm:px-4"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) closePalette();
       }}
@@ -236,7 +236,7 @@ export function CommandPalette() {
         aria-modal="true"
         aria-label="Palette de commandes"
         onKeyDown={handleKeyDown}
-        className="anim-rise flex max-h-[min(34rem,80vh)] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-line-strong bg-panel shadow-2xl shadow-slate-900/20"
+        className="anim-rise flex max-h-[min(34rem,80vh)] w-full max-w-xl flex-col overflow-hidden rounded-xl border border-line-strong bg-panel shadow-2xl"
       >
         <div className="flex shrink-0 items-center gap-3 border-b border-line px-4">
           <Search size={16} className="shrink-0 text-accent" aria-hidden="true" />
@@ -256,7 +256,7 @@ export function CommandPalette() {
             spellCheck="false"
             autoComplete="off"
           />
-          <kbd className="hidden shrink-0 border border-line bg-surface px-1.5 py-0.5 font-mono text-[9px] text-dim sm:inline">
+          <kbd className="hidden shrink-0 border border-line bg-surface px-1.5 py-0.5 font-mono text-xs text-dim sm:inline">
             Échap
           </kbd>
         </div>
@@ -265,14 +265,14 @@ export function CommandPalette() {
           {results.length === 0 ? (
             <div className="flex flex-col items-center justify-center gap-1.5 px-4 py-10 text-center">
               <p className="text-sm text-muted">Aucun résultat pour « {query.trim()} ».</p>
-              <p className="font-mono text-[10px] tracking-[0.08em] text-dim uppercase">
+              <p className="text-xs text-dim">
                 Essayez un titre, une matière ou « importer »
               </p>
             </div>
           ) : (
             groups.map((group) => (
               <div key={group.name} className="mb-1 last:mb-0">
-                <p className="px-3 pt-2 pb-1 font-mono text-[9.5px] font-semibold tracking-[0.16em] text-dim uppercase">
+                <p className="px-3 pt-2 pb-1 text-xs font-medium text-dim">
                   {group.name}
                 </p>
                 {group.entries.map(({ item, index }) => {
@@ -295,27 +295,27 @@ export function CommandPalette() {
                       onClick={() => runItem(item)}
                       className={`flex w-full items-center gap-3 border-l-2 px-3 py-2 text-left transition-colors ${
                         active
-                          ? 'border-accent bg-accent/[0.1]'
+                          ? 'border-accent bg-accent-soft'
                           : 'border-transparent hover:bg-surface/70'
                       }`}
                     >
                       <span
-                        className={`flex h-7 w-7 shrink-0 items-center justify-center border ${
+                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md border ${
                           active
-                            ? 'border-accent/50 bg-accent/10 text-accent'
+                            ? 'border-accent/30 bg-panel text-accent'
                             : 'border-line bg-surface text-muted'
                         }`}
                       >
-                        <Icon size={14} aria-hidden="true" />
+                        <Icon size={16} aria-hidden="true" />
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[13px] font-medium text-fg">{item.label}</span>
+                        <span className="block truncate text-dense font-medium text-fg">{item.label}</span>
                         {item.hint ? (
-                          <span className="block truncate font-mono text-[10px] text-dim">{item.hint}</span>
+                          <span className="block truncate text-xs text-dim">{item.hint}</span>
                         ) : null}
                       </span>
                       {active ? (
-                        <CornerDownLeft size={13} className="shrink-0 text-accent" aria-hidden="true" />
+                        <CornerDownLeft size={16} className="shrink-0 text-accent" aria-hidden="true" />
                       ) : null}
                     </button>
                   );
@@ -325,7 +325,7 @@ export function CommandPalette() {
           )}
         </div>
 
-        <footer className="flex shrink-0 items-center gap-4 border-t border-line bg-canvas/50 px-4 py-2 font-mono text-[10px] text-dim">
+        <footer className="flex shrink-0 items-center gap-4 border-t border-line bg-canvas/50 px-4 py-2 text-xs text-dim">
           <span>↑↓ Naviguer</span>
           <span>↵ Ouvrir</span>
           <span className="hidden sm:inline">Échap Fermer</span>

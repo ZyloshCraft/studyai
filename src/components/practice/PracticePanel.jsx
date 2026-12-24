@@ -142,7 +142,7 @@ function PracticeDrawer({ practice }) {
 
   return createPortal(
     <div
-      className="anim-fade fixed inset-0 z-40 flex justify-end bg-slate-900/40 backdrop-blur-[2px]"
+      className="anim-fade fixed inset-0 z-40 flex justify-end bg-black/40 backdrop-blur-[2px]"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) ui.closePractice();
       }}
@@ -154,7 +154,7 @@ function PracticeDrawer({ practice }) {
         aria-labelledby={titleId}
         tabIndex={-1}
         data-practice-panel=""
-        className="anim-slide-in-right flex h-full w-[min(44rem,100vw)] flex-col border-l border-line-strong bg-panel shadow-2xl shadow-slate-900/20 outline-none"
+        className="anim-slide-in-right flex h-full w-[min(44rem,100vw)] flex-col border-l border-line-strong bg-panel shadow-2xl outline-none"
       >
         <header className="shrink-0 border-b border-line">
           <div className="px-4 pt-3.5 sm:px-5">
@@ -167,7 +167,7 @@ function PracticeDrawer({ practice }) {
                       <span className="text-dim" aria-hidden="true">
                         ·
                       </span>
-                      <span className="truncate tracking-normal text-muted normal-case">
+                      <span className="truncate text-muted">
                         {subject.name}
                       </span>
                     </>
@@ -175,7 +175,7 @@ function PracticeDrawer({ practice }) {
                 </p>
                 <h2
                   id={titleId}
-                  className="mt-1 truncate text-base font-semibold tracking-tight text-fg sm:text-lg"
+                  className="mt-1 truncate font-display text-xl leading-snug font-medium text-fg sm:text-2xl"
                   title={chapter?.title ?? 'Chapitre introuvable'}
                 >
                   {chapter ? chapter.title : status === 'loading' ? 'Chargement…' : 'Chapitre introuvable'}
@@ -210,13 +210,13 @@ function PracticeDrawer({ practice }) {
                     aria-controls={`practice-tabpanel-${tab.id}`}
                     title={tab.label}
                     onClick={() => ui.setPracticeTab(tab.id)}
-                    className={`inline-flex h-9 shrink-0 items-center gap-1.5 border-b-2 px-3 text-[12.5px] font-medium whitespace-nowrap transition-colors ${
+                    className={`inline-flex h-9 shrink-0 items-center gap-1.5 border-b-2 px-3 text-dense font-medium whitespace-nowrap transition-colors ${
                       isActive
                         ? 'border-accent text-accent'
                         : 'border-transparent text-muted hover:border-line-strong hover:text-fg'
                     }`}
                   >
-                    <Icon size={12} aria-hidden="true" />
+                    <Icon size={16} aria-hidden="true" />
                     {tab.panelLabel}
                   </button>
                 );
@@ -245,10 +245,10 @@ function PracticeDrawer({ practice }) {
           ) : (
             <div className="flex h-full items-center justify-center p-6">
               <div className="panel max-w-md p-5 text-center">
-                <p className="text-sm font-semibold text-accent">
+                <p className="font-display text-xl font-medium text-accent">
                   Entraînement indisponible
                 </p>
-                <p className="mt-2 text-[13px] leading-relaxed text-muted">
+                <p className="mt-2 text-dense leading-relaxed text-muted">
                   {status === 'loading'
                     ? 'Lecture de la bibliothèque en cours…'
                     : 'Ce chapitre n’existe plus ou a été supprimé. Fermez ce panneau et choisissez un autre chapitre.'}

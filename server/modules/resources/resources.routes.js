@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import { Router } from 'express';
 import multer from 'multer';
 import { MAX_UPLOAD_BYTES } from './text-extraction.js';
+import { requestResourceFormat } from './ai-format.js';
 import {
   createResource,
   deleteResource,
@@ -36,13 +37,22 @@ function acceptFileOrJson(req, res, next) {
   next();
 }
 
-export function createResourcesRouter(db, uploadsDir) {
+export function createResourcesRouter(db, uploadsDir, options = {}) {
   const router = Router();
+  const autoFormat = options.autoFormat !== false;
 
   // Création : POST /api/chapters/:chapterId/resources (multipart avec `file`, ou JSON avec `content`).
   router.post('/chapters/:chapterId/resources', acceptFileOrJson, async (req, res) => {
-    const resource = await createResource(db, uploadsDir, req.params.chapterId, req.body, req.file ?? null);
+    const resource = await createResource(db, uploadsDir, req.params.chapterId, req.body, req.file ?? null, {
+      autoFormat,
+    });
     res.status(201).json(resource);
+  });
+
+  // Relance manuelle de la mise en forme IA : 202, le statut est suivi via GET /resources/:id.
+  router.post('/resources/:id/format', (req, res) => {
+    const id = requestResourceFormat(db, req.params.id);
+    res.status(202).json(getResource(db, id));
   });
 
   // Réordonnancement : doit être déclaré avant /resources/:id.

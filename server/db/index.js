@@ -5,6 +5,25 @@ import { DB_PATH, SCHEMA_PATH, UPLOADS_DIR } from '../config.js';
 
 const SCHEMA_SQL = fs.readFileSync(SCHEMA_PATH, 'utf8');
 
+/** Colonnes ajoutées après la première version du schéma (migration douce des bases existantes). */
+const RESOURCE_COLUMN_MIGRATIONS = [
+  ['formatted_content', 'TEXT'],
+  ['format_status', "TEXT NOT NULL DEFAULT 'none' CHECK (format_status IN ('none', 'pending', 'ready', 'error'))"],
+  ['format_error', 'TEXT'],
+  ['format_progress', 'INTEGER NOT NULL DEFAULT 0 CHECK (format_progress >= 0 AND format_progress <= 100)'],
+  ['format_provider', 'TEXT'],
+  ['format_model', 'TEXT'],
+  ['formatted_at', 'TEXT'],
+];
+
+function applyMigrations(db) {
+  const existing = new Set(db.prepare('PRAGMA table_info(resources)').all().map((column) => column.name));
+  for (const [name, definition] of RESOURCE_COLUMN_MIGRATIONS) {
+    if (existing.has(name)) continue;
+    db.exec(`ALTER TABLE resources ADD COLUMN ${name} ${definition}`);
+  }
+}
+
 /** Crée les dossiers de données (data/ et data/uploads/). */
 export function ensureDataDirs() {
   fs.mkdirSync(UPLOADS_DIR, { recursive: true });
@@ -27,6 +46,7 @@ export function openDatabase(file = DB_PATH) {
       db.exec('PRAGMA synchronous = NORMAL;');
     }
     db.exec(SCHEMA_SQL);
+    applyMigrations(db);
   } catch (error) {
     db.close();
     throw error;

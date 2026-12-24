@@ -12,8 +12,10 @@ import {
   FileText,
   Image as ImageIcon,
   ListChecks,
+  Loader2,
   MessageSquare,
   Pencil,
+  Pilcrow,
   Trash2,
   Type,
   ClipboardList,
@@ -73,12 +75,28 @@ const PRACTICE_ACTIONS = [
 function MetaItem({ label, children, danger = false }) {
   return (
     <div className="min-w-0">
-      <dt className="text-[11px] font-medium text-dim">{label}</dt>
-      <dd className={`mt-0.5 text-[12px] leading-relaxed break-words ${danger ? 'text-danger' : 'text-fg'}`}>
+      <dt className="text-xs font-medium text-dim">{label}</dt>
+      <dd className={`mt-0.5 text-xs leading-relaxed break-words ${danger ? 'text-danger' : 'text-fg'}`}>
         {children}
       </dd>
     </div>
   );
+}
+
+function describeFormatStatus(resource) {
+  if (resource.formatStatus === 'pending') {
+    return `En cours${resource.formatProgress > 0 ? ` (${resource.formatProgress} %)` : ''}…`;
+  }
+  if (resource.formatStatus === 'ready') {
+    const by = resource.formatProvider
+      ? ` par ${resource.formatProvider}${resource.formatModel ? ` (${resource.formatModel})` : ''}`
+      : '';
+    return `Terminée${by}`;
+  }
+  if (resource.formatStatus === 'error') {
+    return `Échec${resource.formatError ? ` — ${resource.formatError}` : ''}`;
+  }
+  return 'Non lancée';
 }
 
 function ResourceDetails({ resource, isImage }) {
@@ -93,7 +111,7 @@ function ResourceDetails({ resource, isImage }) {
   return (
     <details className="group shrink-0 border-t border-line bg-surface/40">
       <summary className="flex cursor-pointer items-center gap-1.5 px-3 py-2.5 text-xs font-medium text-muted transition-colors select-none hover:text-accent">
-        <ChevronRight size={12} className="transition-transform group-open:rotate-90" aria-hidden="true" />
+        <ChevronRight size={16} className="transition-transform group-open:rotate-90" aria-hidden="true" />
         Détails de la ressource
       </summary>
       <div className="border-t border-line px-3 py-3">
@@ -110,6 +128,9 @@ function ResourceDetails({ resource, isImage }) {
             {extractionLabel}
             {resource.extractionError ? ` — ${resource.extractionError}` : ''}
           </MetaItem>
+          <MetaItem label="Mise en forme IA" danger={resource.formatStatus === 'error'}>
+            {describeFormatStatus(resource)}
+          </MetaItem>
           <MetaItem label="Extraits indexés">{pluralize(resource.chunkCount, 'extrait')}</MetaItem>
           <MetaItem label="Créée le">{formatDateTime(resource.createdAt)}</MetaItem>
           <MetaItem label="Modifiée le">{formatDateTime(resource.updatedAt)}</MetaItem>
@@ -124,7 +145,7 @@ function ResourceDetails({ resource, isImage }) {
             rel="noreferrer"
             className="btn btn-sm mt-3"
           >
-            <ExternalLink size={12} aria-hidden="true" />
+            <ExternalLink size={16} aria-hidden="true" />
             Ouvrir le fichier d’origine
           </a>
         ) : null}
@@ -145,6 +166,7 @@ export function ResourcePage() {
   const [reloadTick, setReloadTick] = useState(0);
   const [mode, setMode] = useState('split');
   const [copied, setCopied] = useState(false);
+  const [formatBusy, setFormatBusy] = useState(false);
   const copyTimer = useRef(null);
 
   useEffect(() => {
@@ -172,6 +194,33 @@ export function ResourcePage() {
       cancelled = true;
     };
   }, [resourceId, version, reloadTick]);
+
+  // Mise en forme IA en arrière-plan : on interroge la ressource jusqu'à la fin du traitement.
+  const formatStatus = data.id === resourceId ? data.resource?.formatStatus : null;
+  useEffect(() => {
+    if (formatStatus !== 'pending') return undefined;
+    let cancelled = false;
+    let timer = null;
+    let failures = 0;
+    const tick = async () => {
+      try {
+        const updated = await api.getResource(resourceId);
+        if (cancelled) return;
+        failures = 0;
+        setData({ id: resourceId, resource: updated, status: 'ready', error: null });
+        if (updated.formatStatus === 'pending') timer = setTimeout(tick, 1500);
+      } catch {
+        if (cancelled) return;
+        failures += 1;
+        if (failures < 5) timer = setTimeout(tick, 2500);
+      }
+    };
+    timer = setTimeout(tick, 1200);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [resourceId, formatStatus]);
 
   useEffect(
     () => () => {
@@ -227,8 +276,21 @@ export function ResourcePage() {
     );
   }
 
-  const content = resource.content ?? '';
+  const rawContent = resource.content ?? '';
+  const rawHasContent = rawContent.trim().length > 0;
+  const formattedContent = resource.formattedContent ?? '';
+  const hasFormatted = formattedContent.trim().length > 0;
+  const content = hasFormatted ? formattedContent : rawContent;
   const hasContent = content.trim().length > 0;
+  const formatPending = resource.formatStatus === 'pending';
+  const formatProgress =
+    Number.isFinite(resource.formatProgress) && resource.formatProgress > 0 && resource.formatProgress <= 100
+      ? Math.round(resource.formatProgress)
+      : 0;
+  const formatError =
+    resource.formatStatus === 'error'
+      ? resource.formatError || 'La mise en forme IA a échoué.'
+      : null;
   const fileName = resource.originalFilename || '';
   const isPdf = resource.mimeType === 'application/pdf' || /\.pdf$/i.test(fileName);
   const isImage = /^image\//i.test(resource.mimeType || '') || /\.(png|jpe?g|webp)$/i.test(fileName);
@@ -248,7 +310,12 @@ export function ResourcePage() {
       setCopied(true);
       clearTimeout(copyTimer.current);
       copyTimer.current = setTimeout(() => setCopied(false), 1800);
-      toast.success('Source copiée', 'Le Markdown brut a été copié dans le presse-papiers.');
+      toast.success(
+        hasFormatted ? 'Markdown mis en forme copié' : 'Source copiée',
+        hasFormatted
+          ? 'Le Markdown produit par l’IA a été copié dans le presse-papiers.'
+          : 'Le Markdown brut a été copié dans le presse-papiers.',
+      );
     } catch (error) {
       const name = error?.name;
       let message = 'Autorisez l’accès au presse-papiers puis réessayez.';
@@ -261,6 +328,25 @@ export function ResourcePage() {
     }
   };
 
+  const handleFormat = async () => {
+    if (formatBusy || formatPending || !rawHasContent) return;
+    setFormatBusy(true);
+    try {
+      const updated = await api.formatResource(resource.id);
+      setData({ id: resourceId, resource: updated, status: 'ready', error: null });
+      toast.info(
+        'Mise en forme IA lancée',
+        'Le rendu se mettra à jour automatiquement dès que la mise en forme sera terminée.',
+      );
+    } catch (error) {
+      toast.error('Mise en forme impossible', error?.message || 'Réessayez dans un instant.');
+    } finally {
+      setFormatBusy(false);
+    }
+  };
+
+  const formatActionLabel = hasFormatted ? 'Reformater' : 'Mettre en forme avec l’IA';
+
   // ── Panneau Rendu ────────────────────────────────────────────────
   let renderedBody;
   if (hasContent) {
@@ -270,7 +356,70 @@ export function ResourcePage() {
           isSplit ? 'lg:flex-1 lg:overflow-y-auto' : 'flex-1 overflow-y-auto'
         }`}
       >
-        <MarkdownView content={content} />
+        {formatPending ? (
+          <div
+            role="status"
+            aria-live="polite"
+            className="mb-5 flex items-start gap-3 rounded-lg border border-accent/25 bg-accent/[0.05] px-3.5 py-3"
+          >
+            <Loader2 size={16} className="mt-0.5 shrink-0 animate-spin text-accent" aria-hidden="true" />
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-medium text-fg">
+                Mise en forme par l’IA en cours{formatProgress > 0 ? ` (${formatProgress} %)` : '…'}
+              </p>
+              <p className="mt-0.5 text-xs leading-relaxed text-muted">
+                {hasFormatted
+                  ? 'La version actuelle reste affichée jusqu’à la fin de la nouvelle mise en forme.'
+                  : 'Le texte brut est affiché en attendant ; le rendu se mettra à jour tout seul.'}
+              </p>
+              {formatProgress > 0 ? (
+                <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-line" aria-hidden="true">
+                  <div
+                    className="h-full origin-left rounded-full bg-accent transition-transform duration-500 ease-paper"
+                    style={{ transform: `scaleX(${formatProgress / 100})` }}
+                  />
+                </div>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
+        {!formatPending && formatError ? (
+          <div
+            role="alert"
+            className="mb-5 flex flex-wrap items-start justify-between gap-3 rounded-lg border border-warn/50 bg-warn/[0.07] px-3.5 py-3"
+          >
+            <div className="flex min-w-0 flex-1 basis-64 items-start gap-2.5">
+              <AlertTriangle size={16} className="mt-0.5 shrink-0 text-warn" aria-hidden="true" />
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-fg">
+                  {hasFormatted
+                    ? 'La nouvelle mise en forme IA a échoué'
+                    : 'La mise en forme IA n’a pas abouti'}
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-muted break-words">{formatError}</p>
+                <p className="mt-1 text-xs leading-relaxed text-dim">
+                  {hasFormatted
+                    ? 'La version précédemment mise en forme reste affichée.'
+                    : 'Le texte brut reste disponible et lisible dans le panneau Source.'}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              className="btn btn-sm shrink-0"
+              onClick={handleFormat}
+              disabled={formatBusy}
+            >
+              {formatBusy ? (
+                <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+              ) : (
+                <Pilcrow size={16} aria-hidden="true" />
+              )}
+              {hasFormatted ? 'Réessayer' : 'Mettre en forme avec l’IA'}
+            </button>
+          </div>
+        ) : null}
+        <MarkdownView content={content} className="margin-rule" />
       </div>
     );
   } else if (hasFile && isImage) {
@@ -286,7 +435,7 @@ export function ResourcePage() {
             alt={resource.title}
             className="max-h-[68vh] w-auto max-w-full border border-line bg-canvas object-contain"
           />
-          <figcaption className="text-[11px] text-dim">
+          <figcaption className="text-xs text-dim">
             {fileName || 'Image importée'} · {formatBytes(resource.fileSize)}
           </figcaption>
         </figure>
@@ -299,16 +448,16 @@ export function ResourcePage() {
           isSplit ? 'lg:flex-1 lg:overflow-y-auto' : 'flex-1 overflow-y-auto'
         }`}
       >
-        <div className="max-w-lg border border-warn/40 bg-warn/[0.06] p-4">
+        <div className="max-w-lg rounded-lg border border-warn/40 bg-warn/[0.06] p-4">
           <div className="flex items-start gap-2.5">
             <AlertTriangle size={16} className="mt-0.5 shrink-0 text-warn" aria-hidden="true" />
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-fg">Aucun texte n’a pu être extrait</p>
-              <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
+              <p className="text-sm font-medium text-fg">Aucun texte n’a pu être extrait</p>
+              <p className="mt-1 text-dense leading-relaxed text-muted">
                 {resource.extractionError ||
                   'Le document est probablement scanné, protégé ou composé uniquement d’images.'}
               </p>
-              <p className="mt-2 text-[12px] leading-relaxed text-dim">
+              <p className="mt-2 text-xs leading-relaxed text-dim">
                 Le fichier d’origine est conservé : consultez-le dans le panneau Source. Vous pourrez aussi
                 ajouter un texte collé ou corriger le contenu via « Modifier ».
               </p>
@@ -324,12 +473,12 @@ export function ResourcePage() {
           isSplit ? 'lg:flex-1 lg:overflow-y-auto' : 'flex-1 overflow-y-auto'
         }`}
       >
-        <div className="max-w-lg border border-line bg-surface/60 p-4">
+        <div className="max-w-lg rounded-lg border border-line bg-surface/60 p-4">
           <div className="flex items-start gap-2.5">
             <FileText size={16} className="mt-0.5 shrink-0 text-accent" aria-hidden="true" />
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-fg">PDF sans texte extrait</p>
-              <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
+              <p className="text-sm font-medium text-fg">PDF sans texte extrait</p>
+              <p className="mt-1 text-dense leading-relaxed text-muted">
                 Aucun texte exploitable n’a été trouvé dans ce document. Ouvrez-le dans le panneau Source pour le
                 consulter.
               </p>
@@ -345,9 +494,9 @@ export function ResourcePage() {
           isSplit ? 'lg:flex-1 lg:overflow-y-auto' : 'flex-1 overflow-y-auto'
         }`}
       >
-        <div className="max-w-lg border border-line bg-surface/60 p-4">
-          <p className="text-sm font-semibold text-fg">Aucun contenu texte</p>
-          <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
+        <div className="max-w-lg rounded-lg border border-line bg-surface/60 p-4">
+          <p className="text-sm font-medium text-fg">Aucun contenu texte</p>
+          <p className="mt-1 text-dense leading-relaxed text-muted">
             Cette ressource ne contient pas de texte à afficher dans le panneau Rendu.
           </p>
         </div>
@@ -356,10 +505,12 @@ export function ResourcePage() {
   }
 
   // ── Panneau Source ───────────────────────────────────────────────
-  let sourceSubtitle = 'Markdown brut';
+  let sourceSubtitle = hasFormatted ? 'Markdown mis en forme par IA' : 'Texte brut (non mis en forme)';
   if (hasFile && isPdf) sourceSubtitle = fileName || 'Document PDF';
   else if (hasFile && isImage) sourceSubtitle = fileName || 'Image';
-  else if (hasFile && fileName) sourceSubtitle = `${fileName} · texte extrait`;
+  else if (hasFile && fileName) {
+    sourceSubtitle = `${fileName} · ${hasFormatted ? 'Markdown mis en forme par IA' : 'texte extrait brut'}`;
+  }
 
   const sourceScroll = isSplit ? 'lg:flex-1 lg:overflow-y-auto' : 'flex-1 overflow-y-auto';
   const sourceFill = isSplit ? 'min-h-0 lg:flex-1' : 'min-h-0 flex-1';
@@ -378,31 +529,31 @@ export function ResourcePage() {
   } else if (hasFile && isImage) {
     sourceBody = (
       <div className={`${sourceScroll} px-5 py-6`}>
-        <div className="max-w-md border border-line bg-surface/60 p-4">
+        <div className="max-w-md rounded-lg border border-line bg-surface/60 p-4">
           <div className="flex items-start gap-3">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center border border-line bg-canvas text-accent">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-line bg-canvas text-accent">
               <ImageIcon size={16} aria-hidden="true" />
             </span>
             <div className="min-w-0">
               <p className="truncate text-sm font-medium text-fg">{fileName || 'Image importée'}</p>
-              <p className="mt-0.5 text-[11px] text-dim">
+              <p className="mt-0.5 text-xs text-dim">
                 {(resource.mimeType || 'image').toUpperCase()} · {formatBytes(resource.fileSize)}
               </p>
             </div>
           </div>
-          <p className="mt-3 text-[12.5px] leading-relaxed text-muted">
+          <p className="mt-3 text-dense leading-relaxed text-muted">
             L’image est affichée dans le panneau Rendu. Le fichier d’origine est conservé tel quel et reste
             consultable ou téléchargeable ci-dessous.
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             {!showRendered ? (
               <button type="button" className="btn btn-sm" onClick={() => setMode('rendered')}>
-                <Eye size={13} aria-hidden="true" />
+                <Eye size={16} aria-hidden="true" />
                 Afficher l’image
               </button>
             ) : null}
             <a href={resource.fileUrl} target="_blank" rel="noreferrer" className="btn btn-sm">
-              <ExternalLink size={12} aria-hidden="true" />
+              <ExternalLink size={16} aria-hidden="true" />
               Ouvrir le fichier
             </a>
           </div>
@@ -413,7 +564,7 @@ export function ResourcePage() {
     sourceBody = (
       <div className={`flex min-h-0 flex-col ${isSplit ? 'lg:flex-1' : 'flex-1'}`}>
         {hasFile ? (
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-line bg-canvas/50 px-3 py-1.5 text-[11px] text-dim">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-line bg-canvas/50 px-3 py-1.5 text-xs text-dim">
             <span className="min-w-0 truncate">Fichier d’origine : {fileName || 'fichier importé'}</span>
             <a
               href={resource.fileUrl}
@@ -421,13 +572,13 @@ export function ResourcePage() {
               rel="noreferrer"
               className="link-accent inline-flex shrink-0 items-center gap-1"
             >
-              Ouvrir <ExternalLink size={10} aria-hidden="true" />
+              Ouvrir <ExternalLink size={16} aria-hidden="true" />
             </a>
           </div>
         ) : null}
         <pre
           tabIndex={0}
-          className={`min-h-0 ${sourceScroll} border-line bg-surface/40 p-4 font-mono text-[12.5px] leading-relaxed break-words whitespace-pre-wrap select-text sm:p-5 ${
+          className={`min-h-0 ${sourceScroll} border-line bg-surface/40 p-4 font-mono text-dense leading-relaxed break-words whitespace-pre-wrap select-text sm:p-5 ${
             isSplit ? '' : 'flex-1'
           }`}
         >
@@ -447,13 +598,13 @@ export function ResourcePage() {
     <div className="flex h-full min-h-0 flex-col">
       <header className="shrink-0 border-b border-line bg-panel/70 px-4 py-3 sm:px-6">
         <div className="mx-auto w-full max-w-[110rem]">
-          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[12px] font-medium">
+          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs font-medium">
             <Link
               to={`/chapters/${resource.chapterId}`}
               className="inline-flex min-w-0 items-center gap-1 text-muted transition-colors hover:text-accent"
               title={context ? `Retour au chapitre ${context.chapter.title}` : 'Retour au chapitre'}
             >
-              <ArrowLeft size={13} className="shrink-0" aria-hidden="true" />
+              <ArrowLeft size={16} className="shrink-0" aria-hidden="true" />
               <span className="truncate">{context ? context.chapter.title : 'Chapitre'}</span>
             </Link>
             {context ? (
@@ -473,10 +624,10 @@ export function ResourcePage() {
 
           <div className="mt-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
             <div className="min-w-0 flex-1 basis-72">
-              <h1 className="text-xl leading-snug font-semibold tracking-tight break-words text-fg sm:text-2xl">
+              <h1 className="font-display text-3xl leading-tight font-medium break-words text-fg sm:text-4xl">
                 {resource.title}
               </h1>
-              <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[12px] text-muted">
+              <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted">
                 <span>{resourceTypeMeta(resource.type).label}</span>
                 <span className="text-dim" aria-hidden="true">
                   ·
@@ -522,7 +673,7 @@ export function ResourcePage() {
                       title={action.title}
                       className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted transition-colors hover:bg-accent/[0.08] hover:text-accent"
                     >
-                      <Icon size={13} aria-hidden="true" />
+                      <Icon size={16} aria-hidden="true" />
                       {action.label}
                     </button>
                   );
@@ -546,11 +697,11 @@ export function ResourcePage() {
                       title={item.label}
                       className={`inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors ${
                         active
-                          ? 'bg-accent-soft font-semibold text-accent-strong'
+                          ? 'bg-accent-soft text-accent-strong'
                           : 'text-muted hover:text-fg'
                       }`}
                     >
-                      <Icon size={12} aria-hidden="true" />
+                      <Icon size={16} aria-hidden="true" />
                       <span className="hidden sm:inline">{item.short}</span>
                     </button>
                   );
@@ -562,7 +713,7 @@ export function ResourcePage() {
                 className="btn btn-sm"
                 onClick={() => ui.openResourceEditModal(resource.id)}
               >
-                <Pencil size={13} aria-hidden="true" />
+                <Pencil size={16} aria-hidden="true" />
                 Modifier
               </button>
               <ActionMenu
@@ -598,13 +749,51 @@ export function ResourcePage() {
             }`}
           >
             <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line bg-surface/60 px-3 py-1.5">
-              <span className="flex items-center gap-1.5 text-[11px] font-medium text-muted">
-                <Eye size={12} className="text-dim" aria-hidden="true" />
+              <span className="flex items-center gap-1.5 text-xs font-medium text-muted">
+                <Eye size={16} className="text-dim" aria-hidden="true" />
                 Rendu
               </span>
-              <span className="truncate text-[11px] text-dim">
-                {hasContent ? 'Markdown · LaTeX · code' : hasFile && isImage ? 'Image' : 'Aperçu'}
-              </span>
+              <div className="flex min-w-0 items-center justify-end gap-2">
+                <span className="hidden truncate text-xs text-dim sm:inline" title={sourceSubtitle}>
+                  {hasContent
+                    ? hasFormatted
+                      ? 'Markdown mis en forme par IA'
+                      : 'Markdown · LaTeX · code'
+                    : hasFile && isImage
+                      ? 'Image'
+                      : 'Aperçu'}
+                </span>
+                {rawHasContent ? (
+                  formatPending ? (
+                    <span
+                      className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-accent"
+                      aria-live="polite"
+                    >
+                      <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+                      Mise en forme IA…{formatProgress > 0 ? ` ${formatProgress} %` : ''}
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleFormat}
+                      disabled={formatBusy}
+                      className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-line px-2.5 text-xs font-medium text-muted transition-colors hover:border-accent hover:text-accent disabled:opacity-50"
+                      title={
+                        hasFormatted
+                          ? 'Relancer la mise en forme IA de ce texte'
+                          : 'Mettre en forme ce texte avec l’IA pour un rendu lisible'
+                      }
+                    >
+                      {formatBusy ? (
+                        <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+                      ) : (
+                        <Pilcrow size={16} aria-hidden="true" />
+                      )}
+                      {formatActionLabel}
+                    </button>
+                  )
+                ) : null}
+              </div>
             </div>
             {renderedBody}
           </section>
@@ -616,25 +805,25 @@ export function ResourcePage() {
             className={`flex min-w-0 flex-col ${isSplit ? 'lg:min-h-0' : 'min-h-0 flex-1'}`}
           >
             <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line bg-surface/60 px-3 py-1.5">
-              <span className="flex shrink-0 items-center gap-1.5 text-[11px] font-medium text-muted">
-                <Code2 size={12} className="text-dim" aria-hidden="true" />
+              <span className="flex shrink-0 items-center gap-1.5 text-xs font-medium text-muted">
+                <Code2 size={16} className="text-dim" aria-hidden="true" />
                 Source
               </span>
               <div className="flex min-w-0 items-center gap-2">
-                <span className="truncate text-[11px] text-dim" title={sourceSubtitle}>
+                <span className="truncate text-xs text-dim" title={sourceSubtitle}>
                   {sourceSubtitle}
                 </span>
                 {hasContent ? (
                   <button
                     type="button"
                     onClick={handleCopy}
-                    className="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg border border-line px-2 text-[11px] font-medium text-muted transition-colors hover:border-accent hover:text-accent"
-                    title="Copier le Markdown brut"
+                    className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-line px-2.5 text-xs font-medium text-muted transition-colors hover:border-accent hover:text-accent"
+                    title={hasFormatted ? 'Copier le Markdown mis en forme' : 'Copier le texte source'}
                   >
                     {copied ? (
-                      <Check size={11} className="text-ok" aria-hidden="true" />
+                      <Check size={16} className="text-ok" aria-hidden="true" />
                     ) : (
-                      <Copy size={11} aria-hidden="true" />
+                      <Copy size={16} aria-hidden="true" />
                     )}
                     {copied ? 'Copié' : 'Copier'}
                   </button>

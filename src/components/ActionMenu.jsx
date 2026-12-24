@@ -93,7 +93,7 @@ export function ActionMenu({ items = [], label = 'Plus d’actions', align = 'ri
         aria-label={label}
         title={label}
       >
-        <MoreHorizontal size={15} aria-hidden="true" />
+        <MoreHorizontal size={16} aria-hidden="true" />
       </button>
 
       {open ? (
@@ -103,7 +103,7 @@ export function ActionMenu({ items = [], label = 'Plus d’actions', align = 'ri
           role="menu"
           aria-label={label}
           onKeyDown={handleMenuKeyDown}
-          className={`anim-fade absolute top-full z-30 mt-1 w-48 rounded-xl border border-line bg-panel p-1 shadow-lg shadow-slate-900/10 ${
+          className={`anim-fade absolute top-full z-30 mt-1 w-48 rounded-xl border border-line bg-panel p-1 shadow-lg ${
             align === 'left' ? 'left-0' : 'right-0'
           }`}
         >
@@ -121,7 +121,7 @@ export function ActionMenu({ items = [], label = 'Plus d’actions', align = 'ri
                   close();
                   item.onSelect?.();
                 }}
-                className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12.5px] transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
+                className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-dense transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
                   item.danger
                     ? 'text-danger hover:bg-danger/[0.08]'
                     : 'text-fg hover:bg-surface'
@@ -129,7 +129,7 @@ export function ActionMenu({ items = [], label = 'Plus d’actions', align = 'ri
               >
                 {Icon ? (
                   <Icon
-                    size={13}
+                    size={16}
                     className={item.danger ? '' : 'text-dim'}
                     aria-hidden="true"
                   />

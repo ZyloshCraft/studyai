@@ -1,5 +1,8 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import '@fontsource-variable/instrument-sans';
+import '@fontsource-variable/newsreader';
+import '@fontsource-variable/jetbrains-mono';
 import './styles/index.css';
 import { RouterProvider } from './lib/router.jsx';
 import { ErrorBoundary } from './components/ErrorBoundary.jsx';

@@ -67,7 +67,7 @@ export function SubjectModal({ mode, subject }) {
             Annuler
           </button>
           <button type="submit" form="subject-form" className="btn btn-primary" disabled={busy}>
-            {busy ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : null}
+            {busy ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : null}
             {isEdit ? 'Enregistrer' : 'Créer la matière'}
           </button>
         </>
@@ -91,9 +91,9 @@ export function SubjectModal({ mode, subject }) {
           autoComplete="off"
           disabled={busy}
         />
-        <div className="mt-1.5 flex items-center justify-between gap-2 font-mono text-[10px] text-dim">
+        <div className="mt-1.5 flex items-center justify-between gap-2 text-xs text-dim">
           <span>Les doublons sont refusés, sans tenir compte des majuscules.</span>
-          <span>
+          <span className="shrink-0 tabular-nums">
             {name.length}/{MAX_NAME}
           </span>
         </div>

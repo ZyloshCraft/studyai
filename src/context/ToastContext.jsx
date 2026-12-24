@@ -93,15 +93,15 @@ export function ToastProvider({ children }) {
             <div
               key={item.id}
               role={item.type === 'error' ? 'alert' : 'status'}
-              className={`anim-rise pointer-events-auto flex items-start gap-3 border border-line border-l-2 ${style.border} bg-surface p-3 shadow-xl shadow-slate-900/15`}
+              className={`anim-rise pointer-events-auto flex items-start gap-3 border border-line border-l-2 ${style.border} bg-surface p-3 shadow-xl`}
             >
-              <Icon size={17} className={`mt-0.5 shrink-0 ${style.iconColor}`} aria-hidden="true" />
+              <Icon size={16} className={`mt-0.5 shrink-0 ${style.iconColor}`} aria-hidden="true" />
               <div className="min-w-0 flex-1">
-                <p className="font-mono text-[10px] font-semibold tracking-[0.14em] text-muted uppercase">
+                <p className="text-xs font-medium text-muted">
                   {item.title || style.label}
                 </p>
                 {item.message ? (
-                  <p className="mt-0.5 text-[13px] leading-snug break-words text-fg">{item.message}</p>
+                  <p className="mt-0.5 text-dense leading-snug break-words text-fg">{item.message}</p>
                 ) : null}
               </div>
               <button
@@ -110,7 +110,7 @@ export function ToastProvider({ children }) {
                 className="shrink-0 p-0.5 text-dim transition-colors hover:text-fg"
                 aria-label="Fermer la notification"
               >
-                <X size={14} aria-hidden="true" />
+                <X size={16} aria-hidden="true" />
               </button>
             </div>
           );

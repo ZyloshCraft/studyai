@@ -46,10 +46,10 @@ export function SubjectPage() {
     <PageContainer>
       <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight break-words text-fg sm:text-3xl">
+          <h1 className="font-display text-3xl leading-tight font-medium break-words text-fg sm:text-4xl">
             {subject.name}
           </h1>
-          <p className="mt-1.5 text-[13px] text-muted">
+          <p className="mt-1.5 text-dense text-muted">
             {pluralize(chapters.length, 'chapitre')} · {pluralize(resourceCount, 'ressource')}
           </p>
         </div>
@@ -59,7 +59,7 @@ export function SubjectPage() {
             className="btn btn-primary"
             onClick={() => ui.openChapterModal({ subjectId: subject.id })}
           >
-            <Plus size={15} aria-hidden="true" />
+            <Plus size={16} aria-hidden="true" />
             Nouveau chapitre
           </button>
           <ActionMenu
@@ -92,7 +92,7 @@ export function SubjectPage() {
             className="btn btn-primary"
             onClick={() => ui.openChapterModal({ subjectId: subject.id })}
           >
-            <Plus size={15} aria-hidden="true" />
+            <Plus size={16} aria-hidden="true" />
             Créer un chapitre
           </button>
         </EmptyState>
@@ -106,7 +106,7 @@ export function SubjectPage() {
                   <div className="min-w-0 flex-1">
                     <Link
                       to={`/chapters/${chapter.id}`}
-                      className="block truncate text-[14.5px] font-semibold tracking-tight text-fg transition-colors hover:text-accent"
+                      className="block truncate font-display text-xl leading-snug font-medium text-fg transition-colors hover:text-accent"
                       title={chapter.title}
                     >
                       {chapter.title}
@@ -122,7 +122,7 @@ export function SubjectPage() {
                       onClick={() => ui.openImportModal({ chapterId: chapter.id })}
                       title={`Importer une ressource dans ${chapter.title}`}
                     >
-                      <Upload size={13} aria-hidden="true" />
+                      <Upload size={16} aria-hidden="true" />
                       Importer
                     </button>
                   ) : null}
@@ -165,10 +165,10 @@ export function SubjectPage() {
                           key={resource.id}
                           className="flex items-center gap-2.5 px-4 py-2.5 transition-colors hover:bg-surface/60"
                         >
-                          <Icon size={14} className="shrink-0 text-dim" aria-hidden="true" />
+                          <Icon size={16} className="shrink-0 text-dim" aria-hidden="true" />
                           <Link
                             to={`/resources/${resource.id}`}
-                            className="min-w-0 flex-1 truncate text-[13px] text-fg transition-colors hover:text-accent"
+                            className="min-w-0 flex-1 truncate text-dense text-fg transition-colors hover:text-accent"
                             title={resource.title}
                           >
                             {resource.title}
@@ -181,10 +181,10 @@ export function SubjectPage() {
                               Sans texte
                             </span>
                           ) : null}
-                          <span className="hidden shrink-0 text-[11.5px] text-dim sm:inline">
+                          <span className="hidden shrink-0 text-xs text-dim sm:inline">
                             {resourceTypeMeta(resource.type).short}
                           </span>
-                          <span className="hidden w-24 shrink-0 text-right text-[11.5px] text-dim md:inline">
+                          <span className="hidden w-24 shrink-0 text-right text-xs text-dim md:inline">
                             {formatDate(resource.updatedAt)}
                           </span>
                         </li>

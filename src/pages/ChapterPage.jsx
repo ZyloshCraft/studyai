@@ -71,15 +71,15 @@ export function ChapterPage() {
           to={`/subjects/${subject.id}`}
           className="inline-flex items-center gap-1.5 text-xs font-medium text-muted transition-colors hover:text-accent"
         >
-          <ArrowLeft size={13} aria-hidden="true" />
+          <ArrowLeft size={16} aria-hidden="true" />
           {subject.name}
         </Link>
         <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
           <div className="min-w-0">
-            <h1 className="text-2xl font-semibold tracking-tight break-words text-fg sm:text-3xl">
+            <h1 className="font-display text-3xl leading-tight font-medium break-words text-fg sm:text-4xl">
               {chapter.title}
             </h1>
-            <p className="mt-1.5 text-[13px] text-muted">
+            <p className="mt-1.5 text-dense text-muted">
               {pluralize(resources.length, 'ressource')} · {pluralize(chunkTotal, 'extrait')} indexé
               {chunkTotal > 1 ? 's' : ''}
             </p>
@@ -90,7 +90,7 @@ export function ChapterPage() {
               className="btn btn-primary"
               onClick={() => ui.openImportModal({ chapterId: chapter.id })}
             >
-              <Upload size={15} aria-hidden="true" />
+              <Upload size={16} aria-hidden="true" />
               Importer une ressource
             </button>
             <ActionMenu
@@ -118,7 +118,7 @@ export function ChapterPage() {
           aria-labelledby="chapter-practice-heading"
           className="panel mb-6 flex flex-wrap items-center gap-2 px-4 py-3"
         >
-          <h2 id="chapter-practice-heading" className="mr-auto text-[13px] font-semibold text-fg">
+          <h2 id="chapter-practice-heading" className="mr-auto font-display text-xl leading-snug font-medium text-fg">
             Entraînement
           </h2>
           {PRACTICE_TABS.map((tab) => {
@@ -131,7 +131,7 @@ export function ChapterPage() {
                 title={tab.description}
                 className="btn btn-sm"
               >
-                <Icon size={13} className="text-accent" aria-hidden="true" />
+                <Icon size={16} className="text-accent" aria-hidden="true" />
                 {tab.panelLabel}
               </button>
             );
@@ -150,7 +150,7 @@ export function ChapterPage() {
             className="btn btn-primary"
             onClick={() => ui.openImportModal({ chapterId: chapter.id })}
           >
-            <Upload size={15} aria-hidden="true" />
+            <Upload size={16} aria-hidden="true" />
             Importer une ressource
           </button>
         </EmptyState>
@@ -172,7 +172,7 @@ export function ChapterPage() {
                     <span className="block truncate text-sm font-medium text-fg transition-colors group-hover:text-accent">
                       {resource.title}
                     </span>
-                    <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11.5px] text-dim">
+                    <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-dim">
                       <span>{resourceTypeMeta(resource.type).label}</span>
                       <span aria-hidden="true">·</span>
                       <span>{pluralize(resource.chunkCount, 'extrait')}</span>

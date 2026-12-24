@@ -6,13 +6,17 @@ import PDFDocument from 'pdfkit';
 import { openDatabase } from '../../db/index.js';
 import { createApp } from '../../app.js';
 
-/** Démarre une API isolée : base SQLite en mémoire + dossier uploads temporaire. */
-export async function startTestServer() {
+/**
+ * Démarre une API isolée : base SQLite en mémoire + dossier uploads temporaire.
+ * `autoFormat` est désactivé par défaut pour que les tests existants ne déclenchent
+ * aucune mise en forme IA implicite ; les tests dédiés passent `{ autoFormat: true }`.
+ */
+export async function startTestServer(options = {}) {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'studyai-test-'));
   const uploadsDir = path.join(tempDir, 'uploads');
   fs.mkdirSync(uploadsDir, { recursive: true });
   const db = openDatabase(':memory:');
-  const app = createApp({ db, uploadsDir });
+  const app = createApp({ db, uploadsDir, autoFormat: options.autoFormat === true });
   const server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const { port } = server.address();

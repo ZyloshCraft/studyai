@@ -173,7 +173,7 @@ export function ProviderFormModal({ mode, provider, onClose, onDone }) {
             Annuler
           </button>
           <button type="submit" form="provider-form" className="btn btn-primary" disabled={busy}>
-            {busy ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : null}
+            {busy ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : null}
             {isEdit ? 'Enregistrer les modifications' : 'Ajouter le provider'}
           </button>
         </>
@@ -198,19 +198,19 @@ export function ProviderFormModal({ mode, provider, onClose, onDone }) {
                   <button
                     key={preset.id}
                     type="button"
-                    className={`btn btn-sm ${active ? 'border-accent text-accent' : ''}`}
+                    className={`btn btn-sm ${active ? 'border-accent bg-accent-soft text-accent' : ''}`}
                     aria-pressed={active}
                     onClick={() => selectPreset(preset.id)}
                     disabled={busy}
                   >
                     {preset.label}
-                    {preset.local ? <span className="text-[10px] font-normal text-dim">local</span> : null}
+                    {preset.local ? <span className="text-xs font-normal text-dim">local</span> : null}
                   </button>
                 );
               })}
             </div>
             {activePreset ? (
-              <p className="mt-1.5 text-[11.5px] leading-relaxed text-muted">{activePreset.description}</p>
+              <p className="mt-1.5 text-xs leading-relaxed text-muted">{activePreset.description}</p>
             ) : null}
           </div>
         )}
@@ -269,7 +269,7 @@ export function ProviderFormModal({ mode, provider, onClose, onDone }) {
             inputMode="url"
             disabled={busy}
           />
-          <p className="mt-1 text-[11px] leading-relaxed text-dim">
+          <p className="mt-1 text-xs leading-relaxed text-dim">
             Racine de l’API compatible OpenAI : StudyAI appelle{' '}
             <code className="font-mono text-accent">/chat/completions</code> sur cette adresse. Un suffixe{' '}
             <code className="font-mono">/chat/completions</code> saisi par erreur est retiré automatiquement.
@@ -327,15 +327,15 @@ export function ProviderFormModal({ mode, provider, onClose, onDone }) {
                 title={showKey ? 'Masquer la clé API' : 'Afficher la clé API'}
                 disabled={busy || (isEdit && form.clearKey)}
               >
-                {showKey ? <EyeOff size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}
+                {showKey ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
               </button>
             </div>
             {isEdit && provider.keyStored ? (
               <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                <p className="text-[11px] leading-relaxed text-dim">
+                <p className="text-xs leading-relaxed text-dim">
                   Une clé est enregistrée localement et n’est jamais réaffichée.
                 </p>
-                <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11.5px] font-medium text-danger">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-danger">
                   <input
                     type="checkbox"
                     className="h-3.5 w-3.5 accent-danger"
@@ -347,7 +347,7 @@ export function ProviderFormModal({ mode, provider, onClose, onDone }) {
                 </label>
               </div>
             ) : (
-              <p className="mt-1 text-[11px] leading-relaxed text-dim">
+              <p className="mt-1 text-xs leading-relaxed text-dim">
                 Stockée uniquement dans la base SQLite locale ; l’API ne la renvoie jamais.
               </p>
             )}
@@ -355,14 +355,14 @@ export function ProviderFormModal({ mode, provider, onClose, onDone }) {
         ) : null}
 
         {activePreset?.hint ? (
-          <p className="text-[11.5px] leading-relaxed text-muted">{activePreset.hint}</p>
+          <p className="text-xs leading-relaxed text-muted">{activePreset.hint}</p>
         ) : null}
 
         <details className="group rounded-xl border border-line bg-surface px-3.5 py-2.5">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-xs font-medium text-muted [&::-webkit-details-marker]:hidden">
             Options avancées
             <ChevronDown
-              size={14}
+              size={16}
               className="text-dim transition-transform group-open:rotate-180"
               aria-hidden="true"
             />
@@ -422,7 +422,7 @@ export function ProviderFormModal({ mode, provider, onClose, onDone }) {
                 autoComplete="off"
                 disabled={busy}
               />
-              <p className="mt-1 text-[11px] leading-relaxed text-dim">
+              <p className="mt-1 text-xs leading-relaxed text-dim">
                 Essayés dans l’ordre sur ce même provider si le modèle principal échoue.
               </p>
             </div>
@@ -436,8 +436,8 @@ export function ProviderFormModal({ mode, provider, onClose, onDone }) {
               />
               <span>
                 Sortie JSON structurée (
-                <code className="font-mono text-[11px]">response_format json_schema</code>)
-                <span className="block text-[11px] leading-relaxed text-dim">
+                <code className="font-mono text-xs">response_format json_schema</code>)
+                <span className="block text-xs leading-relaxed text-dim">
                   À cocher si l’API l’accepte (Ollama, LM Studio récent…). Sinon StudyAI se contente de consignes
                   JSON et relance en cas de réponse invalide.
                 </span>

@@ -7,11 +7,10 @@ import {
   ClipboardList,
   History,
   Loader2,
+  Pilcrow,
   RefreshCw,
   Repeat,
-  Sparkles,
   Target,
-  Wand2,
   X,
   Zap,
 } from 'lucide-react';
@@ -368,8 +367,8 @@ export function ExercisesTab({ chapterId, resources, presetResourceIds, active =
         <div className="space-y-4">
           <section className="panel p-4">
             <div className="flex items-center gap-2">
-              <Sparkles size={14} className="text-accent" aria-hidden="true" />
-              <h3 className="font-mono text-[10px] font-semibold tracking-[0.16em] text-accent uppercase">
+              <Pilcrow size={16} className="text-accent" aria-hidden="true" />
+              <h3 className="font-display text-xl leading-snug font-medium text-fg">
                 Nouvel exercice d’application
               </h3>
             </div>
@@ -387,7 +386,7 @@ export function ExercisesTab({ chapterId, resources, presetResourceIds, active =
                         aria-pressed={isActive}
                         onClick={() => setDifficulty(option.value)}
                         disabled={creating}
-                        className={`h-8 border px-3 text-[12px] font-medium transition-colors ${
+                        className={`h-8 rounded-lg border px-3 text-xs font-medium transition-colors ${
                           isActive
                             ? 'border-accent bg-accent/[0.12] text-accent'
                             : 'border-line bg-canvas/40 text-muted hover:border-line-strong hover:text-fg'
@@ -419,13 +418,13 @@ export function ExercisesTab({ chapterId, resources, presetResourceIds, active =
                   aria-busy={creating}
                 >
                   {creating ? (
-                    <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+                    <Loader2 size={16} className="animate-spin" aria-hidden="true" />
                   ) : (
-                    <Sparkles size={14} aria-hidden="true" />
+                    <Pilcrow size={16} aria-hidden="true" />
                   )}
                   {creating ? 'Génération en cours…' : 'Générer un exercice'}
                 </button>
-                <span className="font-mono text-[10px] text-dim">
+                <span className="text-xs text-dim tabular-nums">
                   {difficultyLabel(difficulty).toLowerCase()} · énoncé inédit · +30 XP à la correction
                 </span>
               </div>
@@ -435,8 +434,8 @@ export function ExercisesTab({ chapterId, resources, presetResourceIds, active =
           <section className="panel p-4">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <History size={14} className="text-accent" aria-hidden="true" />
-                <h3 className="font-mono text-[10px] font-semibold tracking-[0.16em] text-accent uppercase">
+                <History size={16} className="text-accent" aria-hidden="true" />
+                <h3 className="font-display text-xl leading-snug font-medium text-fg">
                   Historique des exercices
                 </h3>
               </div>
@@ -449,7 +448,7 @@ export function ExercisesTab({ chapterId, resources, presetResourceIds, active =
                 aria-label="Rafraîchir l’historique des exercices"
               >
                 <RefreshCw
-                  size={12}
+                  size={16}
                   className={history.status === 'loading' ? 'animate-spin' : ''}
                   aria-hidden="true"
                 />
@@ -468,7 +467,7 @@ export function ExercisesTab({ chapterId, resources, presetResourceIds, active =
               ) : null}
 
               {history.status === 'ready' && history.items.length === 0 ? (
-                <p className="text-[12.5px] leading-relaxed text-muted">
+                <p className="text-dense leading-relaxed text-muted">
                   Aucun exercice enregistré pour ce chapitre. Générez votre premier exercice ci-dessus : il restera
                   disponible ici avec ses copies corrigées.
                 </p>
@@ -482,11 +481,11 @@ export function ExercisesTab({ chapterId, resources, presetResourceIds, active =
                         type="button"
                         onClick={() => openExercise(item.id)}
                         disabled={openingId !== null}
-                        className="flex w-full items-center justify-between gap-3 border border-line bg-canvas/40 px-3 py-2 text-left transition-colors hover:border-accent/60 disabled:opacity-60"
+                        className="flex w-full items-center justify-between gap-3 rounded-lg border border-line bg-canvas/40 px-3 py-2 text-left transition-colors hover:border-accent/60 disabled:opacity-60"
                       >
                         <span className="min-w-0">
                           <span className="flex flex-wrap items-center gap-1.5">
-                            <span className="min-w-0 truncate text-[12.5px] font-medium text-fg">
+                            <span className="min-w-0 truncate text-dense font-medium text-fg">
                               {item.title}
                             </span>
                           </span>
@@ -498,16 +497,16 @@ export function ExercisesTab({ chapterId, resources, presetResourceIds, active =
                             ) : (
                               <span className="chip chip-warn">Sans copie</span>
                             )}
-                            <span className="font-mono text-[10px] text-dim">
+                            <span className="text-xs text-dim tabular-nums">
                               {formatDateTime(item.createdAt)} · {pluralize(item.submissionsCount ?? 0, 'copie')}
                             </span>
                           </span>
                         </span>
                         <span className="flex shrink-0 items-center gap-2">
                           {openingId === item.id ? (
-                            <Loader2 size={13} className="animate-spin text-accent" aria-hidden="true" />
+                            <Loader2 size={16} className="animate-spin text-accent" aria-hidden="true" />
                           ) : (
-                            <ChevronRight size={14} className="text-dim" aria-hidden="true" />
+                            <ChevronRight size={16} className="text-dim" aria-hidden="true" />
                           )}
                         </span>
                       </button>
@@ -531,7 +530,7 @@ export function ExercisesTab({ chapterId, resources, presetResourceIds, active =
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <button type="button" className="btn btn-ghost btn-sm -ml-2" onClick={leaveExercise} disabled={busy}>
-            <ArrowLeft size={13} aria-hidden="true" />
+            <ArrowLeft size={16} aria-hidden="true" />
             Retour aux exercices
           </button>
           <GenerationBadge
@@ -545,10 +544,10 @@ export function ExercisesTab({ chapterId, resources, presetResourceIds, active =
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="kicker">
-                <Target size={12} aria-hidden="true" />
+                <Target size={16} aria-hidden="true" />
                 Énoncé
               </p>
-              <h3 className="mt-1.5 text-base leading-snug font-semibold tracking-tight break-words text-fg">
+              <h3 className="mt-1.5 font-display text-2xl leading-snug font-medium break-words text-fg">
                 {exercise.title}
               </h3>
             </div>
@@ -569,14 +568,14 @@ export function ExercisesTab({ chapterId, resources, presetResourceIds, active =
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="kicker">
-                    <CheckCircle2 size={12} aria-hidden="true" />
+                    <CheckCircle2 size={16} aria-hidden="true" />
                     Correction
                   </p>
-                  <p className="mt-1 font-mono text-[10px] text-dim">{formatDateTime(latest.createdAt)}</p>
+                  <p className="mt-1 text-xs text-dim tabular-nums">{formatDateTime(latest.createdAt)}</p>
                   <div className="mt-2 flex flex-wrap items-center gap-1.5">
                     {lastXp > 0 ? (
                       <span className="chip chip-ok">
-                        <Zap size={11} aria-hidden="true" />+{lastXp} XP
+                        <Zap size={16} aria-hidden="true" />+{lastXp} XP
                       </span>
                     ) : null}
                     {exercise.submissions.length > 1 ? (
@@ -591,7 +590,7 @@ export function ExercisesTab({ chapterId, resources, presetResourceIds, active =
                     className="max-w-[17rem]"
                   />
                   <span
-                    className={`font-mono text-3xl leading-none font-semibold tracking-tight ${
+                    className={`font-display text-4xl leading-none font-medium tabular-nums ${
                       gradeValue >= 15 ? 'text-ok' : gradeValue >= 10 ? 'text-accent' : 'text-warn'
                     }`}
                   >
@@ -600,24 +599,24 @@ export function ExercisesTab({ chapterId, resources, presetResourceIds, active =
                 </div>
               </div>
 
-              <div className="mt-3 h-1.5 w-full overflow-hidden bg-line" aria-hidden="true">
+              <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-line" aria-hidden="true">
                 <div
-                  className={`h-full transition-[width] duration-300 ${
+                  className={`h-full origin-left rounded-full transition-transform duration-500 ease-paper ${
                     gradeValue >= 15 ? 'bg-ok' : gradeValue >= 10 ? 'bg-accent' : 'bg-warn'
                   }`}
-                  style={{ width: `${progressWidth}%` }}
+                  style={{ transform: `scaleX(${progressWidth / 100})` }}
                 />
               </div>
 
-              <details className="mt-3 border border-line bg-canvas/40">
-                <summary className="cursor-pointer px-3 py-2 font-mono text-[10px] font-semibold tracking-[0.12em] text-muted uppercase transition-colors hover:text-accent">
+              <details className="mt-3 rounded-lg border border-line bg-canvas/40">
+                <summary className="cursor-pointer px-3 py-2 text-xs font-medium text-muted transition-colors hover:text-accent">
                   Votre copie envoyée
                 </summary>
                 <div className="border-t border-line p-3">
                   {latest.answerText ? (
                     <MarkdownView content={latest.answerText} />
                   ) : (
-                    <p className="text-[12px] text-muted">Aucune réponse écrite : copie déposée en photo uniquement.</p>
+                    <p className="text-xs text-muted">Aucune réponse écrite : copie déposée en photo uniquement.</p>
                   )}
                   {latest.hasImage && latest.imageUrl ? (
                     <a
@@ -625,7 +624,7 @@ export function ExercisesTab({ chapterId, resources, presetResourceIds, active =
                       target="_blank"
                       rel="noreferrer"
                       title="Ouvrir la photo de brouillon dans un nouvel onglet"
-                      className="mt-2 inline-block border border-line bg-canvas/40 p-1.5"
+                      className="mt-2 inline-block rounded-lg border border-line bg-canvas/40 p-1.5"
                     >
                       <img
                         src={latest.imageUrl}
@@ -639,13 +638,13 @@ export function ExercisesTab({ chapterId, resources, presetResourceIds, active =
 
               {Array.isArray(correction.bareme) && correction.bareme.length > 0 ? (
                 <div className="mt-4">
-                  <p className="font-mono text-[10px] font-semibold tracking-[0.14em] text-accent uppercase">
+                  <p className="text-sm font-medium text-accent">
                     Barème détaillé
                   </p>
-                  <div className="mt-2 overflow-x-auto border border-line">
-                    <table className="w-full border-collapse text-left text-[12.5px]">
+                  <div className="mt-2 overflow-x-auto rounded-lg border border-line">
+                    <table className="w-full border-collapse text-left text-dense">
                       <thead>
-                        <tr className="border-b border-line bg-surface/70 font-mono text-[10px] tracking-[0.08em] text-muted uppercase">
+                        <tr className="border-b border-line bg-surface/70 text-xs text-muted">
                           <th className="px-3 py-2 font-medium">Critère</th>
                           <th className="px-3 py-2 text-right font-medium whitespace-nowrap">Points</th>
                           <th className="px-3 py-2 font-medium">Commentaire</th>
@@ -662,7 +661,7 @@ export function ExercisesTab({ chapterId, resources, presetResourceIds, active =
                           return (
                             <tr key={index} className="border-b border-line/70 align-top last:border-b-0">
                               <td className="px-3 py-2 break-words text-fg">{item.critere || '—'}</td>
-                              <td className="px-3 py-2 text-right font-mono whitespace-nowrap">
+                              <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">
                                 <span className={tone}>{formatPoints(item.attribues)}</span>
                                 <span className="text-dim"> / {formatPoints(item.points)}</span>
                               </td>
@@ -674,9 +673,9 @@ export function ExercisesTab({ chapterId, resources, presetResourceIds, active =
                         })}
                       </tbody>
                       <tfoot>
-                        <tr className="border-t border-line bg-surface/60 font-mono text-[11px]">
-                          <td className="px-3 py-2 tracking-[0.08em] text-muted uppercase">Total</td>
-                          <td className="px-3 py-2 text-right font-semibold whitespace-nowrap text-accent">
+                        <tr className="border-t border-line bg-surface/60 text-xs">
+                          <td className="px-3 py-2 text-muted">Total</td>
+                          <td className="px-3 py-2 text-right font-medium whitespace-nowrap text-accent tabular-nums">
                             {formatGrade(latest.grade)}
                           </td>
                           <td className="px-3 py-2" />
@@ -689,13 +688,13 @@ export function ExercisesTab({ chapterId, resources, presetResourceIds, active =
 
               {Array.isArray(correction.pointsJustes) && correction.pointsJustes.length > 0 ? (
                 <div className="mt-4">
-                  <p className="font-mono text-[10px] font-semibold tracking-[0.14em] text-ok uppercase">
+                  <p className="text-sm font-medium text-ok">
                     Points justes
                   </p>
-                  <ul className="mt-1.5 space-y-1 text-[12.5px] leading-relaxed text-muted">
+                  <ul className="mt-1.5 space-y-1 text-dense leading-relaxed text-muted">
                     {correction.pointsJustes.map((item, index) => (
                       <li key={index} className="flex items-start gap-2">
-                        <CheckCircle2 size={13} className="mt-0.5 shrink-0 text-ok" aria-hidden="true" />
+                        <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-ok" aria-hidden="true" />
                         <span className="min-w-0 break-words">{item}</span>
                       </li>
                     ))}
@@ -706,23 +705,23 @@ export function ExercisesTab({ chapterId, resources, presetResourceIds, active =
               <div className="mt-4">
                 {Array.isArray(correction.erreurs) && correction.erreurs.length > 0 ? (
                   <>
-                    <p className="font-mono text-[10px] font-semibold tracking-[0.14em] text-danger uppercase">
+                    <p className="text-sm font-medium text-danger">
                       Erreurs et oublis
                     </p>
                     <ul className="mt-1.5 space-y-2">
                       {correction.erreurs.map((item, index) => (
-                        <li key={index} className="border border-danger/30 bg-danger/[0.05] px-3 py-2">
+                        <li key={index} className="rounded-lg border border-danger/30 bg-danger/[0.05] px-3 py-2">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span className={item.type === 'oubli' ? 'chip chip-warn' : 'chip chip-danger'}>
                               {item.type === 'oubli' ? 'Oubli' : 'Erreur'}
                             </span>
-                            <span className="min-w-0 text-[12.5px] leading-relaxed break-words text-fg">
+                            <span className="min-w-0 text-dense leading-relaxed break-words text-fg">
                               {item.description}
                             </span>
                           </div>
                           {item.conseil ? (
-                            <p className="mt-1 text-[11.5px] leading-relaxed text-muted">
-                              <span className="font-mono text-[10px] tracking-[0.08em] text-dim uppercase">
+                            <p className="mt-1 text-xs leading-relaxed text-muted">
+                              <span className="text-xs font-medium text-dim">
                                 Conseil :{' '}
                               </span>
                               {item.conseil}
@@ -733,14 +732,14 @@ export function ExercisesTab({ chapterId, resources, presetResourceIds, active =
                     </ul>
                   </>
                 ) : (
-                  <p className="border border-ok/30 bg-ok/[0.06] px-3 py-2 text-[12.5px] text-ok">
+                  <p className="rounded-lg border border-ok/30 bg-ok/[0.06] px-3 py-2 text-dense text-ok">
                     Aucune erreur ni oubli relevé sur cette copie.
                   </p>
                 )}
               </div>
 
               <div className="mt-4 border-t border-line pt-3.5">
-                <p className="font-mono text-[10px] font-semibold tracking-[0.14em] text-accent uppercase">
+                <p className="text-sm font-medium text-accent">
                   Méthode attendue
                 </p>
                 <div className="mt-1.5">
@@ -749,7 +748,7 @@ export function ExercisesTab({ chapterId, resources, presetResourceIds, active =
               </div>
 
               <div className="mt-4 border-t border-line pt-3.5">
-                <p className="font-mono text-[10px] font-semibold tracking-[0.14em] text-accent uppercase">
+                <p className="text-sm font-medium text-accent">
                   Corrigé
                 </p>
                 <div className="mt-1.5">
@@ -760,12 +759,12 @@ export function ExercisesTab({ chapterId, resources, presetResourceIds, active =
 
             <section className="panel p-4">
               <div className="flex items-center gap-2">
-                <Wand2 size={14} className="text-accent" aria-hidden="true" />
-                <h3 className="font-mono text-[10px] font-semibold tracking-[0.16em] text-accent uppercase">
+                <Target size={16} className="text-accent" aria-hidden="true" />
+                <h3 className="font-display text-xl leading-snug font-medium text-fg">
                   Remédiation ciblée
                 </h3>
               </div>
-              <p className="mt-1.5 text-[12px] leading-relaxed text-muted">
+              <p className="mt-1.5 text-xs leading-relaxed text-muted">
                 Générez un nouvel exercice inédit de même difficulté qui cible les erreurs et oublis ci-dessous (une
                 erreur par ligne, {MAX_FOCUS_ERRORS} maximum). Vous pouvez ajuster la liste avant de lancer la
                 génération.
@@ -798,16 +797,16 @@ export function ExercisesTab({ chapterId, resources, presetResourceIds, active =
                   aria-busy={generatingSimilar}
                 >
                   {generatingSimilar ? (
-                    <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+                    <Loader2 size={16} className="animate-spin" aria-hidden="true" />
                   ) : (
-                    <Repeat size={14} aria-hidden="true" />
+                    <Repeat size={16} aria-hidden="true" />
                   )}
                   {generatingSimilar
                     ? 'Génération de l’exercice ciblé…'
                     : 'Générer un exercice similaire pour corriger l’erreur'}
                 </button>
                 {focusText.trim() === '' ? (
-                  <span className="font-mono text-[10px] text-dim">
+                  <span className="text-xs text-dim">
                     Liste vide : l’IA reprend les erreurs du dernier corrigé.
                   </span>
                 ) : null}
@@ -818,12 +817,12 @@ export function ExercisesTab({ chapterId, resources, presetResourceIds, active =
 
         <section className="panel p-4">
           <div className="flex items-center gap-2">
-            <ClipboardList size={14} className="text-accent" aria-hidden="true" />
-            <h3 className="font-mono text-[10px] font-semibold tracking-[0.16em] text-accent uppercase">
+            <ClipboardList size={16} className="text-accent" aria-hidden="true" />
+            <h3 className="font-display text-xl leading-snug font-medium text-fg">
               {latest ? 'Nouvelle copie' : 'Votre copie'}
             </h3>
           </div>
-          <p className="mt-1.5 text-[12px] leading-relaxed text-muted">
+          <p className="mt-1.5 text-xs leading-relaxed text-muted">
             {latest
               ? 'Soumettez une nouvelle copie pour obtenir une correction actualisée de ce même exercice.'
               : 'Rédigez votre résolution étape par étape. La correction IA détaille le barème point par point sur 20.'}
@@ -834,7 +833,7 @@ export function ExercisesTab({ chapterId, resources, presetResourceIds, active =
               <label htmlFor={answerId} className="label !mb-0">
                 Votre réponse
               </label>
-              <span className="font-mono text-[10px] text-dim">
+              <span className="text-xs text-dim tabular-nums">
                 {answerText.length.toLocaleString('fr-FR')} / {MAX_ANSWER_CHARS.toLocaleString('fr-FR')}
               </span>
             </div>
@@ -855,12 +854,12 @@ export function ExercisesTab({ chapterId, resources, presetResourceIds, active =
           </div>
 
           {answerText.trim() ? (
-            <div className="mt-3 border border-line bg-canvas/40">
+            <div className="mt-3 rounded-lg border border-line bg-canvas/40">
               <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-1.5">
-                <span className="font-mono text-[10px] font-semibold tracking-[0.14em] text-accent uppercase">
+                <span className="text-xs font-medium text-accent">
                   Aperçu
                 </span>
-                <span className="font-mono text-[10px] text-dim">Markdown · LaTeX</span>
+                <span className="text-xs text-dim">Markdown · LaTeX</span>
               </div>
               <div className="p-3">
                 <MarkdownView content={answerText} />
@@ -870,9 +869,9 @@ export function ExercisesTab({ chapterId, resources, presetResourceIds, active =
 
           <div className="mt-4 border-t border-line pt-3">
             <p className="label !mb-0.5">
-              Photo de brouillon <span className="tracking-normal text-dim normal-case">(optionnelle)</span>
+              Photo de brouillon <span className="text-dim">(optionnelle)</span>
             </p>
-            <p className="text-[11px] leading-relaxed text-muted">
+            <p className="text-xs leading-relaxed text-muted">
               Joignez une photo de votre brouillon manuscrit (JPG, PNG ou WebP, 25 Mo maximum) pour une correction
               à partir de la photo.
             </p>
@@ -895,7 +894,7 @@ export function ExercisesTab({ chapterId, resources, presetResourceIds, active =
                     onClick={() => fileInputRef.current?.click()}
                     disabled={correcting || generatingSimilar}
                   >
-                    <Camera size={13} aria-hidden="true" />
+                    <Camera size={16} aria-hidden="true" />
                     {imageFile ? 'Changer la photo' : 'Choisir une photo'}
                   </button>
                   {imageFile ? (
@@ -906,10 +905,10 @@ export function ExercisesTab({ chapterId, resources, presetResourceIds, active =
                         onClick={clearImage}
                         disabled={correcting || generatingSimilar}
                       >
-                        <X size={13} aria-hidden="true" />
+                        <X size={16} aria-hidden="true" />
                         Retirer
                       </button>
-                      <span className="min-w-0 max-w-[12rem] truncate font-mono text-[10px] text-muted" title={imageFile.name}>
+                      <span className="min-w-0 max-w-[12rem] truncate text-xs text-muted" title={imageFile.name}>
                         {imageFile.name}
                       </span>
                     </>
@@ -936,15 +935,15 @@ export function ExercisesTab({ chapterId, resources, presetResourceIds, active =
             {imageError ? <InlineError className="mt-2">{imageError}</InlineError> : null}
 
             {imageFile && imagePreview ? (
-              <div className="mt-2 flex items-start gap-3 border border-line bg-canvas/40 p-2">
+              <div className="mt-2 flex items-start gap-3 rounded-lg border border-line bg-canvas/40 p-2">
                 <img
                   src={imagePreview}
                   alt="Aperçu de la photo de brouillon"
-                  className="max-h-36 max-w-[10rem] border border-line object-contain"
+                  className="max-h-36 max-w-[10rem] rounded-md border border-line object-contain"
                 />
-                <div className="min-w-0 flex-1 text-[11.5px] leading-relaxed text-muted">
+                <div className="min-w-0 flex-1 text-xs leading-relaxed text-muted">
                   <p className="break-all text-fg">{imageFile.name}</p>
-                  <p className="mt-0.5 font-mono text-[10px] text-dim">{formatBytes(imageFile.size)}</p>
+                  <p className="mt-0.5 text-xs text-dim tabular-nums">{formatBytes(imageFile.size)}</p>
                   <p className="mt-1">La photo sera envoyée avec votre réponse au moment de la correction.</p>
                 </div>
               </div>
@@ -962,16 +961,16 @@ export function ExercisesTab({ chapterId, resources, presetResourceIds, active =
               aria-busy={correcting}
             >
               {correcting ? (
-                <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+                <Loader2 size={16} className="animate-spin" aria-hidden="true" />
               ) : (
-                <Sparkles size={14} aria-hidden="true" />
+                <Pilcrow size={16} aria-hidden="true" />
               )}
               {correcting ? 'Correction en cours…' : latest ? 'Corriger cette nouvelle copie' : 'Corriger ma copie'}
             </button>
-            <span className="font-mono text-[10px] text-dim">Ctrl + Entrée pour valider</span>
+            <span className="text-xs text-dim">Ctrl + Entrée pour valider</span>
           </div>
           {correcting ? (
-            <p className="mt-2 text-[11.5px] text-muted" role="status">
+            <p className="mt-2 text-xs text-muted" role="status">
               L’IA corrige votre copie point par point… Cela peut prendre quelques secondes.
             </p>
           ) : null}

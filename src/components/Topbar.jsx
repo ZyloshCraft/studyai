@@ -66,10 +66,10 @@ export function Topbar() {
         onClick={() => ui.setSidebarOpen(true)}
         aria-label="Ouvrir la navigation"
       >
-        <Menu size={17} aria-hidden="true" />
+        <Menu size={16} aria-hidden="true" />
       </button>
 
-      <nav aria-label="Fil d’Ariane" className="flex min-w-0 flex-1 items-center gap-1 text-[12.5px]">
+      <nav aria-label="Fil d’Ariane" className="flex min-w-0 flex-1 items-center gap-1 text-dense">
         {crumbs.map((crumb, index) => {
           const isLast = index === lastIndex;
           return (
@@ -78,7 +78,7 @@ export function Topbar() {
               className={`min-w-0 items-center gap-1 ${isLast ? 'flex flex-1' : 'hidden sm:flex'}`}
             >
               {index > 0 ? (
-                <ChevronRight size={13} className="shrink-0 text-dim" aria-hidden="true" />
+                <ChevronRight size={16} className="shrink-0 text-dim" aria-hidden="true" />
               ) : null}
               {crumb.to && !isLast ? (
                 <Link
@@ -101,28 +101,28 @@ export function Topbar() {
         })}
       </nav>
 
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="flex shrink-0 items-center gap-1.5">
         <ProviderBadge />
         <button
           type="button"
           onClick={toggleTheme}
-          className="btn btn-ghost btn-icon h-8 w-8 shrink-0"
+          className="btn btn-ghost btn-icon shrink-0"
           title={isDark ? 'Passer en thème clair' : 'Passer en thème sombre'}
           aria-label={isDark ? 'Passer en thème clair' : 'Passer en thème sombre'}
           aria-pressed={isDark}
         >
-          {isDark ? <Sun size={15} aria-hidden="true" /> : <Moon size={15} aria-hidden="true" />}
+          {isDark ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />}
         </button>
         <button
           type="button"
           onClick={ui.openPalette}
-          className="btn btn-ghost h-8 gap-2 px-2 text-[12px] font-normal"
+          className="btn btn-ghost gap-2 px-2.5 text-xs font-normal"
           title="Ouvrir la palette de commandes (Ctrl+K)"
           aria-label="Ouvrir la palette de commandes"
         >
-          <Search size={14} aria-hidden="true" />
+          <Search size={16} aria-hidden="true" />
           <span className="hidden md:inline">Rechercher</span>
-          <kbd className="hidden items-center gap-0.5 rounded-md border border-line bg-surface px-1.5 py-0.5 text-[10px] text-dim lg:inline-flex">
+          <kbd className="hidden items-center gap-0.5 rounded-md border border-line bg-surface px-1.5 py-0.5 font-sans text-xs text-dim lg:inline-flex">
             Ctrl K
           </kbd>
         </button>

@@ -73,7 +73,7 @@ export function Modal({ title, kicker, onClose, children, footer, size = 'md', b
 
   return createPortal(
     <div
-      className="anim-fade fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/45 p-4 pt-[6vh] backdrop-blur-[2px]"
+      className="anim-fade fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4 pt-[6vh] backdrop-blur-[2px]"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && !busy) onClose?.();
       }}
@@ -84,12 +84,12 @@ export function Modal({ title, kicker, onClose, children, footer, size = 'md', b
         aria-modal="true"
         aria-label={title}
         tabIndex={-1}
-        className={`anim-rise relative flex max-h-[calc(100vh-3rem)] w-full ${SIZES[size] ?? SIZES.md} flex-col overflow-hidden rounded-2xl border border-line-strong bg-panel shadow-2xl shadow-slate-900/20 outline-none`}
+        className={`anim-rise relative flex max-h-[calc(100vh-3rem)] w-full ${SIZES[size] ?? SIZES.md} flex-col overflow-hidden rounded-xl border border-line-strong bg-panel shadow-2xl outline-none`}
       >
         <header className="flex shrink-0 items-start justify-between gap-4 border-b border-line px-5 py-4">
           <div className="min-w-0">
             {kicker ? <p className="kicker">{kicker}</p> : null}
-            <h2 className="mt-1 truncate text-lg font-semibold tracking-tight text-fg">{title}</h2>
+            <h2 className="mt-1 truncate font-display text-2xl leading-tight font-medium text-fg">{title}</h2>
           </div>
           <button
             type="button"

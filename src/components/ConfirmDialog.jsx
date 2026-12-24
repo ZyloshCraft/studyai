@@ -55,7 +55,7 @@ export function ConfirmDialog() {
             disabled={busy}
             data-autofocus
           >
-            {busy ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : null}
+            {busy ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : null}
             {confirmLabel}
           </button>
         </>
@@ -63,14 +63,14 @@ export function ConfirmDialog() {
     >
       <div className="flex items-start gap-3">
         <div
-          className={`flex h-9 w-9 shrink-0 items-center justify-center border ${
+          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border ${
             danger ? 'border-danger/40 bg-danger/10 text-danger' : 'border-accent/40 bg-accent/10 text-accent'
           }`}
         >
-          <AlertTriangle size={18} aria-hidden="true" />
+          <AlertTriangle size={16} aria-hidden="true" />
         </div>
         <div className="min-w-0 flex-1 space-y-2">
-          <p className="text-[13.5px] leading-relaxed text-fg">{message}</p>
+          <p className="text-dense leading-relaxed text-fg">{message}</p>
           {details ? <p className="text-xs leading-relaxed text-muted">{details}</p> : null}
         </div>
       </div>

@@ -16,6 +16,7 @@ import { transaction } from '../../db/index.js';
 import { RESOURCE_SUMMARY_COLUMNS, mapResourceDetail, mapResourceSummary } from './resource-mapper.js';
 import { buildChunkRows } from './chunking.js';
 import { removeStoredFilesIfUnused, resolveStoredPath } from './stored-files.js';
+import { autoStartFormatting, invalidateFormatting } from './ai-format.js';
 import {
   MAX_CONTENT_CHARS,
   MAX_EXTRACTED_CHARS,
@@ -94,7 +95,9 @@ export function listResourcesForChapter(db, chapterId) {
 /** Détail complet d'une ressource (contenu Markdown/texte inclus). */
 export function getResource(db, rawId) {
   const id = parseId(rawId);
-  const row = db.prepare(`SELECT ${RESOURCE_SUMMARY_COLUMNS}, r.content FROM resources r WHERE r.id = ?`).get(id);
+  const row = db
+    .prepare(`SELECT ${RESOURCE_SUMMARY_COLUMNS}, r.content, r.formatted_content FROM resources r WHERE r.id = ?`)
+    .get(id);
   if (!row) throw HttpError.notFound('Ressource introuvable.');
   return mapResourceDetail(row);
 }
@@ -104,8 +107,10 @@ export function getResource(db, rawId) {
  *   - fichier PDF / Markdown / TXT / image (champ multipart `file`) ;
  *   - ou contenu collé (champ `content`, JSON ou multipart).
  * Le type (`course`, `exercises`, `method_sheet`, `exam`) est toujours obligatoire.
+ * Si `options.autoFormat` n'est pas faux et qu'un provider IA est prêt, la mise en forme
+ * IA démarre en arrière-plan dès la création (sans bloquer ni faire échouer l'import).
  */
-export async function createResource(db, uploadsDir, rawChapterId, rawBody, file = null) {
+export async function createResource(db, uploadsDir, rawChapterId, rawBody, file = null, options = {}) {
   const chapterId = parseId(rawChapterId, 'Identifiant de chapitre');
   assertChapterExists(db, chapterId);
 
@@ -219,6 +224,10 @@ export async function createResource(db, uploadsDir, rawChapterId, rawBody, file
       return inserted.id;
     });
 
+    if (options.autoFormat !== false && prepared.content) {
+      autoStartFormatting(db, resourceId);
+    }
+
     return getResource(db, resourceId);
   } catch (error) {
     if (writtenPath) {
@@ -253,11 +262,15 @@ export function updateResource(db, rawId, rawBody) {
     assertTitleAvailable(db, current.chapter_id, nextTitle, id);
   }
 
+  if (contentProvided) invalidateFormatting(db, id);
+
   transaction(db, () => {
     if (contentProvided) {
       db.prepare(
         `UPDATE resources
-         SET title = ?, type = ?, content = ?, extraction_status = 'ready', extraction_error = NULL
+         SET title = ?, type = ?, content = ?, extraction_status = 'ready', extraction_error = NULL,
+             formatted_content = NULL, format_status = 'none', format_error = NULL, format_progress = 0,
+             format_provider = NULL, format_model = NULL, formatted_at = NULL
          WHERE id = ?`,
       ).run(nextTitle, nextType, nextContent, id);
       replaceChunks(db, id, nextContent);
@@ -275,6 +288,7 @@ export function deleteResource(db, uploadsDir, rawId) {
   const row = db.prepare('SELECT id, stored_filename FROM resources WHERE id = ?').get(id);
   if (!row) throw HttpError.notFound('Ressource introuvable.');
 
+  invalidateFormatting(db, id);
   db.prepare('DELETE FROM resources WHERE id = ?').run(id);
 
   if (row.stored_filename) {

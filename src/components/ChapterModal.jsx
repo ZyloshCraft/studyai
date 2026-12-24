@@ -109,7 +109,7 @@ export function ChapterModal({ mode, subjectId, chapter }) {
             Annuler
           </button>
           <button type="submit" form="chapter-form" className="btn btn-primary" disabled={busy}>
-            {busy ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : null}
+            {busy ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : null}
             {isEdit ? 'Enregistrer' : 'Créer le chapitre'}
           </button>
         </>
@@ -137,7 +137,7 @@ export function ChapterModal({ mode, subjectId, chapter }) {
             ))}
           </select>
           {isEdit ? (
-            <p className="mt-1.5 text-[11px] leading-relaxed text-dim">
+            <p className="mt-1.5 text-xs leading-relaxed text-dim">
               Changer de matière déplace le chapitre en fin de liste de la matière cible.
             </p>
           ) : null}
@@ -160,7 +160,7 @@ export function ChapterModal({ mode, subjectId, chapter }) {
             autoComplete="off"
             disabled={busy}
           />
-          <div className="mt-1.5 flex justify-end font-mono text-[10px] text-dim">
+          <div className="mt-1.5 flex justify-end text-xs text-dim tabular-nums">
             {title.length}/{MAX_TITLE}
           </div>
         </div>

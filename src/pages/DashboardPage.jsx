@@ -1,8 +1,11 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
+  ArrowRight,
   BookOpen,
   ChevronDown,
   ChevronUp,
+  Code2,
+  Eye,
   FolderPlus,
   Library,
   Pencil,
@@ -11,36 +14,153 @@ import {
   Upload,
 } from 'lucide-react';
 import { Link } from '../lib/router.jsx';
+import { api } from '../lib/api.js';
 import { useLibrary } from '../context/LibraryContext.jsx';
 import { useUi } from '../context/UiContext.jsx';
 import { useLibraryActions } from '../hooks/useLibraryActions.js';
 import { LibraryFallback, PageContainer } from '../components/Page.jsx';
 import { EmptyState } from '../components/States.jsx';
 import { ActionMenu } from '../components/ActionMenu.jsx';
+import { MarkdownView } from '../components/MarkdownView.jsx';
 import { resourceTypeIcon } from '../components/ResourceTypeBadge.jsx';
 import { flattenLibrary, libraryStats } from '../lib/library.js';
 import { formatNumber, pluralize } from '../lib/format.js';
 
-function StatCard({ label, value }) {
+const PREVIEW_CHARS = 700;
+
+function excerpt(text, max = PREVIEW_CHARS) {
+  const value = typeof text === 'string' ? text.replace(/\r\n/g, '\n').trim() : '';
+  if (!value) return '';
+  if (value.length <= max) return value;
+  const slice = value.slice(0, max);
+  const minimum = Math.floor(max * 0.55);
+  const breakAt = Math.max(slice.lastIndexOf('\n\n'), slice.lastIndexOf('\n'));
+  const cut = breakAt >= minimum ? slice.slice(0, breakAt) : slice;
+  return `${cut.trimEnd()}…`;
+}
+
+function Stat({ label, value, className = '' }) {
   return (
-    <div className="panel px-4 py-3.5">
-      <p className="text-[12px] font-medium text-muted">{label}</p>
-      <p className="mt-1 text-2xl font-semibold tracking-tight text-fg">{formatNumber(value)}</p>
+    <div className={className}>
+      <p className="text-xs font-medium text-muted">{label}</p>
+      <p className="mt-1.5 font-display text-3xl leading-none font-medium text-fg tabular-nums">
+        {formatNumber(value)}
+      </p>
     </div>
   );
 }
 
+function ReaderPreview({ selected, version }) {
+  const [preview, setPreview] = useState(null);
+
+  useEffect(() => {
+    if (!selected) {
+      setPreview(null);
+      return undefined;
+    }
+    let cancelled = false;
+    api
+      .getResource(selected.id)
+      .then((resource) => {
+        if (cancelled) return;
+        setPreview({ id: selected.id, resource, subject: selected.subject, chapter: selected.chapter });
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setPreview((previous) => (previous?.id === selected.id ? previous : null));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selected, version]);
+
+  if (!preview?.resource) return null;
+
+  const { resource, subject, chapter } = preview;
+  const formatted =
+    resource.formatStatus === 'ready' && typeof resource.formattedContent === 'string' && resource.formattedContent.trim()
+      ? resource.formattedContent
+      : null;
+  const rendered = excerpt(formatted ?? resource.content);
+  const source = excerpt(resource.content);
+
+  return (
+    <section aria-label="Aperçu du lecteur" className="panel mt-7 overflow-hidden">
+      <div className="flex flex-wrap items-end justify-between gap-3 px-5 pt-5 pb-4">
+        <div className="min-w-0">
+          <p className="kicker">
+            <BookOpen size={16} aria-hidden="true" />
+            Aperçu du lecteur
+          </p>
+          <h2 className="mt-1.5 truncate font-display text-2xl leading-tight font-medium text-fg">
+            {resource.title}
+          </h2>
+          <p className="mt-1 truncate text-xs text-muted">
+            {subject.name} · {chapter.title}
+            {formatted ? ' · version mise en forme' : ' · texte source'}
+          </p>
+        </div>
+        <Link to={`/resources/${resource.id}`} className="btn btn-sm shrink-0">
+          Ouvrir le lecteur
+          <ArrowRight size={16} aria-hidden="true" />
+        </Link>
+      </div>
+
+      <div className="grid border-t border-line lg:grid-cols-2">
+        <div className="border-b border-line lg:border-r lg:border-b-0">
+          <div className="flex items-center gap-2 border-b border-line bg-surface/60 px-4 py-2.5">
+            <Eye size={16} className="text-accent" aria-hidden="true" />
+            <span className="text-xs font-medium text-muted">Rendu</span>
+          </div>
+          <div className="h-72 overflow-hidden px-5 py-4">
+            {rendered ? (
+              <MarkdownView content={rendered} className="margin-rule prose-preview" />
+            ) : (
+              <p className="text-sm text-dim">Cette ressource ne contient pas de texte lisible.</p>
+            )}
+          </div>
+        </div>
+
+        <div>
+          <div className="flex items-center gap-2 border-b border-line bg-surface/60 px-4 py-2.5">
+            <Code2 size={16} className="text-accent" aria-hidden="true" />
+            <span className="text-xs font-medium text-muted">Source</span>
+          </div>
+          <div className="h-72 overflow-hidden px-5 py-4">
+            {source ? (
+              <pre className="font-mono text-xs leading-relaxed break-words whitespace-pre-wrap text-muted">
+                {source}
+              </pre>
+            ) : (
+              <p className="text-sm text-dim">Aucun texte source.</p>
+            )}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export function DashboardPage() {
-  const { subjects, status } = useLibrary();
+  const { subjects, status, version } = useLibrary();
   const ui = useUi();
   const actions = useLibraryActions();
 
   const stats = useMemo(() => libraryStats(subjects), [subjects]);
-  const recent = useMemo(() => {
+
+  const { recent, previewSource } = useMemo(() => {
     const { resources } = flattenLibrary(subjects);
-    return [...resources]
-      .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
-      .slice(0, 4);
+    const sorted = [...resources].sort(
+      (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
+    );
+    const readable = sorted.filter((resource) => (resource.charCount ?? 0) > 0);
+    const formatted = readable.find(
+      (resource) => resource.formatStatus === 'ready' && (resource.formattedCharCount ?? 0) > 0,
+    );
+    return {
+      recent: sorted.slice(0, 4),
+      previewSource: formatted ?? readable[0] ?? null,
+    };
   }, [subjects]);
 
   if (subjects.length === 0 && (status === 'loading' || status === 'error')) {
@@ -50,36 +170,43 @@ export function DashboardPage() {
   const reorderingSubjects = actions.reordering === 'subjects';
 
   return (
-    <PageContainer>
+    <PageContainer innerClassName="max-w-7xl">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight text-fg sm:text-3xl">Tableau de bord</h1>
-          <p className="mt-1.5 text-sm leading-relaxed text-muted">
-            Vos cours, exercices et fiches, révisés avec un tuteur IA local.
+          <h1 className="font-display text-3xl leading-tight font-medium text-fg sm:text-4xl">
+            Tableau de bord
+          </h1>
+          <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-muted">
+            Vos cours, exercices et fiches, lus côte à côte avec leur source et révisés avec un tuteur IA local.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" className="btn btn-primary" onClick={() => ui.openSubjectModal()}>
-            <FolderPlus size={15} aria-hidden="true" />
-            Nouvelle matière
-          </button>
-          <button type="button" className="btn" onClick={() => ui.openImportModal()}>
-            <Upload size={15} aria-hidden="true" />
+          <button type="button" className="btn btn-primary" onClick={() => ui.openImportModal()}>
+            <Upload size={16} aria-hidden="true" />
             Importer
+          </button>
+          <button type="button" className="btn btn-ghost" onClick={() => ui.openSubjectModal()}>
+            <FolderPlus size={16} aria-hidden="true" />
+            Nouvelle matière
           </button>
         </div>
       </header>
 
-      <section aria-label="Statistiques" className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="Matières" value={stats.subjects} />
-        <StatCard label="Chapitres" value={stats.chapters} />
-        <StatCard label="Ressources" value={stats.resources} />
-        <StatCard label="Extraits indexés" value={stats.chunks} />
+      <section
+        aria-label="Statistiques"
+        className="mt-6 grid grid-cols-2 gap-y-5 border-y border-line py-5 sm:grid-cols-4"
+      >
+        <Stat label="Matières" value={stats.subjects} />
+        <Stat label="Chapitres" value={stats.chapters} className="sm:border-l sm:border-line sm:pl-6" />
+        <Stat label="Ressources" value={stats.resources} className="sm:border-l sm:border-line sm:pl-6" />
+        <Stat label="Extraits indexés" value={stats.chunks} className="sm:border-l sm:border-line sm:pl-6" />
       </section>
 
-      <div className="mt-7 grid gap-7 lg:grid-cols-[minmax(0,1fr)_19rem]">
+      <ReaderPreview selected={previewSource} version={version} />
+
+      <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_19rem]">
         <section aria-label="Matières">
-          <h2 className="mb-3 text-sm font-semibold tracking-tight text-fg">Matières</h2>
+          <h2 className="mb-3 font-display text-2xl leading-snug font-medium text-fg">Matières</h2>
 
           {subjects.length === 0 ? (
             <EmptyState
@@ -88,7 +215,7 @@ export function DashboardPage() {
               description="Créez une matière, ajoutez-y des chapitres, puis importez cours, exercices ou fiches."
             >
               <button type="button" className="btn btn-primary" onClick={() => ui.openSubjectModal()}>
-                <FolderPlus size={15} aria-hidden="true" />
+                <FolderPlus size={16} aria-hidden="true" />
                 Nouvelle matière
               </button>
             </EmptyState>
@@ -106,7 +233,7 @@ export function DashboardPage() {
                       <div className="min-w-0 flex-1">
                         <Link
                           to={`/subjects/${subject.id}`}
-                          className="block truncate text-[14.5px] font-semibold tracking-tight text-fg transition-colors hover:text-accent"
+                          className="block truncate font-display text-lg leading-snug font-medium text-fg transition-colors hover:text-accent"
                           title={subject.name}
                         >
                           {subject.name}
@@ -118,11 +245,11 @@ export function DashboardPage() {
                       {chapters.length > 0 ? (
                         <button
                           type="button"
-                          className="btn btn-sm"
+                          className="btn btn-ghost btn-sm"
                           onClick={() => ui.openChapterModal({ subjectId: subject.id })}
                           title={`Nouveau chapitre dans ${subject.name}`}
                         >
-                          <Plus size={13} aria-hidden="true" />
+                          <Plus size={16} aria-hidden="true" />
                           Chapitre
                         </button>
                       ) : null}
@@ -162,11 +289,11 @@ export function DashboardPage() {
                           <li key={chapter.id}>
                             <Link
                               to={`/chapters/${chapter.id}`}
-                              className="flex items-center justify-between gap-3 rounded-lg py-1.5 text-[13px] text-muted transition-colors hover:text-accent"
+                              className="flex items-center justify-between gap-3 rounded-lg py-1.5 text-dense text-muted transition-colors hover:text-accent"
                               title={chapter.title}
                             >
                               <span className="truncate">{chapter.title}</span>
-                              <span className="shrink-0 text-[11px] tabular-nums text-dim">
+                              <span className="shrink-0 text-xs tabular-nums text-dim">
                                 {(chapter.resources ?? []).length}
                               </span>
                             </Link>
@@ -204,9 +331,9 @@ export function DashboardPage() {
         </section>
 
         <section aria-label="Dernières ressources" className="panel h-fit">
-          <header className="flex items-center gap-2 border-b border-line px-4 py-2.5">
-            <BookOpen size={14} className="text-accent" aria-hidden="true" />
-            <h2 className="text-sm font-semibold tracking-tight text-fg">Dernières ressources</h2>
+          <header className="flex items-center gap-2 border-b border-line px-4 py-3">
+            <BookOpen size={16} className="text-accent" aria-hidden="true" />
+            <h2 className="font-display text-lg leading-snug font-medium text-fg">Dernières ressources</h2>
           </header>
           {recent.length === 0 ? (
             <p className="px-4 py-4 text-xs leading-relaxed text-muted">
@@ -223,15 +350,15 @@ export function DashboardPage() {
                       className="group flex items-start gap-2.5 rounded-lg px-2.5 py-2 transition-colors hover:bg-surface"
                     >
                       <Icon
-                        size={14}
+                        size={16}
                         className="mt-0.5 shrink-0 text-dim group-hover:text-accent"
                         aria-hidden="true"
                       />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[13px] font-medium text-fg group-hover:text-accent">
+                        <span className="block truncate text-dense font-medium text-fg group-hover:text-accent">
                           {resource.title}
                         </span>
-                        <span className="mt-0.5 block truncate text-[11.5px] text-dim">
+                        <span className="mt-0.5 block truncate text-xs text-dim">
                           {resource.subject.name} · {resource.chapter.title}
                         </span>
                       </span>

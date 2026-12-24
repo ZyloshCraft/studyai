@@ -147,6 +147,11 @@ export function ImportModal({ chapterId: defaultChapterId = null }) {
           'Import terminé sans texte extrait',
           created.extractionError || 'Le fichier est conservé et reste consultable.',
         );
+      } else if (created.formatStatus === 'pending' && created.charCount > 0) {
+        toast.info(
+          'Ressource importée, mise en forme IA en cours',
+          `« ${created.title} » est déjà consultable ; son rendu s’améliorera automatiquement dès que l’IA aura terminé.`,
+        );
       } else {
         toast.success('Ressource importée', `« ${created.title} » a été ajoutée au chapitre.`);
       }
@@ -206,11 +211,11 @@ export function ImportModal({ chapterId: defaultChapterId = null }) {
           </button>
           <button type="submit" form="import-form" className="btn btn-primary" disabled={busy}>
             {busy ? (
-              <Loader2 size={15} className="animate-spin" aria-hidden="true" />
+              <Loader2 size={16} className="animate-spin" aria-hidden="true" />
             ) : mode === 'file' ? (
-              <Upload size={15} aria-hidden="true" />
+              <Upload size={16} aria-hidden="true" />
             ) : (
-              <Check size={15} aria-hidden="true" />
+              <Check size={16} aria-hidden="true" />
             )}
             {busy ? 'Import en cours…' : submitLabel}
           </button>
@@ -301,13 +306,13 @@ export function ImportModal({ chapterId: defaultChapterId = null }) {
                 clearError();
               }}
               disabled={busy}
-              className={`-mb-px flex items-center gap-2 border-b-2 px-3 py-2 font-mono text-[11px] font-semibold tracking-[0.1em] uppercase transition-colors ${
+              className={`-mb-px flex items-center gap-2 border-b-2 px-3 py-2 text-dense font-medium transition-colors ${
                 mode === 'file'
                   ? 'border-accent text-accent'
                   : 'border-transparent text-muted hover:text-fg'
               }`}
             >
-              <Upload size={13} aria-hidden="true" />
+              <Upload size={16} aria-hidden="true" />
               Fichier
             </button>
             <button
@@ -319,13 +324,13 @@ export function ImportModal({ chapterId: defaultChapterId = null }) {
                 clearError();
               }}
               disabled={busy}
-              className={`-mb-px flex items-center gap-2 border-b-2 px-3 py-2 font-mono text-[11px] font-semibold tracking-[0.1em] uppercase transition-colors ${
+              className={`-mb-px flex items-center gap-2 border-b-2 px-3 py-2 text-dense font-medium transition-colors ${
                 mode === 'paste'
                   ? 'border-accent text-accent'
                   : 'border-transparent text-muted hover:text-fg'
               }`}
             >
-              <ClipboardPaste size={13} aria-hidden="true" />
+              <ClipboardPaste size={16} aria-hidden="true" />
               Texte collé
             </button>
           </div>
@@ -346,11 +351,11 @@ export function ImportModal({ chapterId: defaultChapterId = null }) {
                 tabIndex={-1}
               />
               {file ? (
-                <div className="flex items-center gap-3 border border-accent/50 bg-accent/[0.06] px-4 py-3">
-                  <FileText size={18} className="shrink-0 text-accent" aria-hidden="true" />
+                <div className="flex items-center gap-3 rounded-lg border border-accent/50 bg-accent/[0.06] px-4 py-3">
+                  <FileText size={16} className="shrink-0 text-accent" aria-hidden="true" />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium text-fg">{file.name}</p>
-                    <p className="font-mono text-[11px] text-muted">
+                    <p className="text-xs text-muted">
                       {formatBytes(file.size)} · prêt à importer
                     </p>
                   </div>
@@ -364,7 +369,7 @@ export function ImportModal({ chapterId: defaultChapterId = null }) {
                     disabled={busy}
                     aria-label="Retirer le fichier sélectionné"
                   >
-                    <X size={15} aria-hidden="true" />
+                    <X size={16} aria-hidden="true" />
                   </button>
                 </div>
               ) : (
@@ -390,17 +395,17 @@ export function ImportModal({ chapterId: defaultChapterId = null }) {
                     if (dropped) pickFile(dropped);
                   }}
                   disabled={busy}
-                  className={`flex w-full flex-col items-center justify-center gap-2 border border-dashed px-5 py-8 text-center transition-colors ${
+                  className={`flex w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed px-5 py-8 text-center transition-colors ${
                     dragActive
                       ? 'border-accent bg-accent/[0.08] text-accent'
                       : 'border-line-strong bg-canvas text-muted hover:border-accent hover:text-fg'
                   }`}
                 >
-                  <Upload size={22} aria-hidden="true" />
+                  <Upload size={16} aria-hidden="true" />
                   <span className="text-sm font-medium">
                     Déposez un fichier ici ou <span className="text-accent">parcourez votre ordinateur</span>
                   </span>
-                  <span className="max-w-md text-[11px] leading-relaxed text-dim">{UPLOAD_FORMATS_TEXT}</span>
+                  <span className="max-w-md text-xs leading-relaxed text-dim">{UPLOAD_FORMATS_TEXT}</span>
                 </button>
               )}
               {fileError ? (
@@ -408,9 +413,10 @@ export function ImportModal({ chapterId: defaultChapterId = null }) {
                   {fileError}
                 </p>
               ) : null}
-              <p className="mt-2 text-[11px] leading-relaxed text-dim">
-                Le texte des PDF est extrait automatiquement. Un PDF scanné sans texte est conservé : le fichier
-                reste consultable côte à côte dans le lecteur. Les images sont conservées telles quelles.
+              <p className="mt-2 text-xs leading-relaxed text-dim">
+                Le texte des PDF est extrait automatiquement puis remis en forme par l’IA (titres, listes,
+                formules LaTeX) pour un rendu lisible. Un PDF scanné sans texte est conservé : le fichier reste
+                consultable côte à côte dans le lecteur. Les images sont conservées telles quelles.
               </p>
             </div>
           ) : (
@@ -428,9 +434,11 @@ export function ImportModal({ chapterId: defaultChapterId = null }) {
                 disabled={busy}
                 aria-label="Contenu à coller"
               />
-              <div className="mt-1.5 flex items-center justify-between gap-3 font-mono text-[10px]">
-                <span className="text-dim">Markdown, LaTeX et blocs de code pris en charge.</span>
-                <span className={overLimit ? 'text-danger' : 'text-dim'}>
+              <div className="mt-1.5 flex items-center justify-between gap-3 text-xs tabular-nums">
+                <span className="text-dim">
+                  Markdown, LaTeX et code pris en charge · mise en forme IA automatique.
+                </span>
+                <span className={overLimit ? 'shrink-0 text-danger' : 'shrink-0 text-dim'}>
                   {formatNumber(content.length)} / {formatNumber(MAX_PASTE_CHARS)}
                 </span>
               </div>

@@ -8,7 +8,7 @@ function clean(value) {
 
 /**
  * Badge discret du provider IA réellement employé pour une génération.
- * Signale « SECOURS » quand un provider de repli a répondu après un échec.
+ * Signale « Secours » quand un provider de repli a répondu après un échec.
  * `report` (par défaut) met à jour le badge global et le pied de la barre
  * latérale ; le passer à `false` pour les générations relues de l’historique.
  */
@@ -42,11 +42,11 @@ export function GenerationBadge({ generation, report = true, className = '' }) {
       title={title}
       data-generation-badge=""
     >
-      <Activity size={11} className="shrink-0" aria-hidden="true" />
+      <Activity size={16} className="shrink-0" aria-hidden="true" />
       <span className="truncate">{providerLabel}</span>
       {model ? <span className="hidden truncate text-accent/70 sm:inline">· {model}</span> : null}
       {usedFallback ? (
-        <span className="shrink-0 border border-warn/50 px-1 text-warn">SECOURS</span>
+        <span className="shrink-0 rounded border border-warn/50 px-1.5 text-warn">Secours</span>
       ) : null}
     </span>
   );
