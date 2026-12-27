@@ -139,6 +139,15 @@ restart_service
 if healthcheck; then
   log "mise à jour réussie : ${TARGET:0:12}"
   rm -f "$FAILED_FILE"
+  # Rafraîchit les scripts ops (copie vers un fichier temporaire puis mv : remplacement atomique,
+  # sans risque pour ce script en cours d'exécution ni pour un backup concurrent).
+  for script in studyai-update.sh studyai-backup.sh prune-backups.mjs; do
+    if [ -f "$RELEASE/ops/$script" ]; then
+      install -m 755 "$RELEASE/ops/$script" "$BASE/bin/$script.new" \
+        && mv -f "$BASE/bin/$script.new" "$BASE/bin/$script" \
+        || log "avertissement : mise à jour de $BASE/bin/$script impossible"
+    fi
+  done
   # Rétention : on garde les KEEP_RELEASES plus récentes (jamais la release active ni la précédente).
   find "$RELEASES" -mindepth 1 -maxdepth 1 -type d -printf '%T@ %f\n' \
     | sort -rn \

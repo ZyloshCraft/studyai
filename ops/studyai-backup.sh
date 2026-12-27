@@ -144,12 +144,46 @@ trap - EXIT
 log "sauvegarde locale prête : $DIR ($(du -sh "$DIR" | cut -f1))"
 
 # 4) Envoi vers Google Drive (dossier dédié par sauvegarde, puis vérification).
-if ! "$RCLONE" copy "$DIR" "$REMOTE/$TS" \
-  --transfers 2 --checkers 2 --retries 3 --low-level-retries 5 --log-level ERROR; then
+# Le client OAuth partagé de rclone peut renvoyer un 403 de quota par minute (transitoire) :
+# on réessaie avec un délai croissant avant d'abandonner (la sauvegarde locale reste alors seule).
+upload_with_retry() {
+  local attempt=1 max=4 delay=15
+  while true; do
+    if "$RCLONE" copy "$DIR" "$REMOTE/$TS" \
+      --transfers 2 --checkers 2 --retries 3 --low-level-retries 5 --log-level ERROR; then
+      return 0
+    fi
+    if [ "$attempt" -ge "$max" ]; then
+      return 1
+    fi
+    log "envoi vers Google Drive en échec (tentative $attempt/$max) : nouvelle tentative dans ${delay}s"
+    sleep "$delay"
+    attempt=$((attempt + 1))
+    delay=$((delay * 2))
+  done
+}
+
+check_with_retry() {
+  local attempt=1 max=3 delay=10
+  while true; do
+    if "$RCLONE" check "$DIR" "$REMOTE/$TS" --log-level ERROR; then
+      return 0
+    fi
+    if [ "$attempt" -ge "$max" ]; then
+      return 1
+    fi
+    log "vérification distante en échec (tentative $attempt/$max) : nouvelle tentative dans ${delay}s"
+    sleep "$delay"
+    attempt=$((attempt + 1))
+    delay=$((delay * 2))
+  done
+}
+
+if ! upload_with_retry; then
   log "échec de l'envoi vers Google Drive : sauvegarde locale conservée dans $DIR"
   exit 1
 fi
-if ! "$RCLONE" check "$DIR" "$REMOTE/$TS" --log-level ERROR; then
+if ! check_with_retry; then
   log "échec de la vérification distante de $TS"
   exit 1
 fi
