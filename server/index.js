@@ -4,11 +4,6 @@ import { ensureDataDirs, openDatabase } from './db/index.js';
 import { getAiConfig } from './modules/ai/config.js';
 
 function main() {
-  // SONDE TEMPORAIRE : panne simulée au démarrage en production pour valider le rollback (retirée aussitôt).
-  if (process.env.NODE_ENV === 'production') {
-    console.error('Simulation de panne au démarrage (test de rollback).');
-    process.exit(1);
-  }
   ensureDataDirs();
   const db = openDatabase();
 
