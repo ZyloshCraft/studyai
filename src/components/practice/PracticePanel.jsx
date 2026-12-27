@@ -1,8 +1,9 @@
-import { useEffect, useId, useRef } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ClipboardList, ListChecks, MessageSquare, Type, X } from 'lucide-react';
 import { useLibrary } from '../../context/LibraryContext.jsx';
 import { useUi } from '../../context/UiContext.jsx';
+import { useDragDismiss } from '../../hooks/useDragDismiss.js';
 import { findChapter } from '../../lib/library.js';
 import { CHOICE_KINDS, PRACTICE_TABS, TEXT_KINDS } from '../../lib/practice.js';
 import { QuizTab } from './QuizTab.jsx';
@@ -35,9 +36,22 @@ function PracticeDrawer({ practice }) {
   const ui = useUi();
   const { subjects, status } = useLibrary();
   const dialogRef = useRef(null);
+  const backdropRef = useRef(null);
   const closeRef = useRef(ui.closePractice);
   closeRef.current = ui.closePractice;
   const titleId = useId();
+  const tablistRef = useRef(null);
+  const tabButtonsRef = useRef(new Map());
+  const [indicator, setIndicator] = useState({ left: 0, width: 0, ready: false });
+
+  const drag = useDragDismiss({
+    axis: 'y',
+    media: '(max-width: 1023px)',
+    targetRef: dialogRef,
+    backdropRef,
+    threshold: 110,
+    onDismiss: () => closeRef.current?.(),
+  });
 
   const found = findChapter(subjects, practice.chapterId);
   const chapter = found?.chapter ?? null;
@@ -94,6 +108,51 @@ function PracticeDrawer({ practice }) {
 
   const activeTab = practice.tab;
 
+  const measureTabs = useCallback(() => {
+    const list = tablistRef.current;
+    const button = tabButtonsRef.current.get(activeTab);
+    if (!list || !button) return;
+    const listRect = list.getBoundingClientRect();
+    const buttonRect = button.getBoundingClientRect();
+    const left = buttonRect.left - listRect.left + list.scrollLeft;
+    setIndicator((previous) => {
+      const next = { left, width: buttonRect.width, ready: true };
+      if (
+        previous.ready &&
+        Math.abs(previous.left - next.left) < 0.5 &&
+        Math.abs(previous.width - next.width) < 0.5
+      ) {
+        return previous;
+      }
+      return next;
+    });
+  }, [activeTab]);
+
+  useLayoutEffect(() => {
+    measureTabs();
+    const list = tablistRef.current;
+    if (!list || typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(measureTabs);
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, [measureTabs]);
+
+  // Centre l’onglet actif dans la rangée défilante à chaque changement d’onglet.
+  useEffect(() => {
+    const list = tablistRef.current;
+    const button = tabButtonsRef.current.get(activeTab);
+    if (!list || !button) return;
+    const targetLeft = button.offsetLeft - (list.clientWidth - button.offsetWidth) / 2;
+    const maxScroll = Math.max(0, list.scrollWidth - list.clientWidth);
+    const nextScroll = Math.min(maxScroll, Math.max(0, targetLeft));
+    if (Math.abs(list.scrollLeft - nextScroll) > 4) {
+      const reduce =
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      list.scrollTo({ left: nextScroll, behavior: reduce ? 'auto' : 'smooth' });
+    }
+  }, [activeTab]);
+
   const renderPanel = (tabId) => {
     if (!chapter) return null;
     if (tabId === 'quiz') {
@@ -142,6 +201,7 @@ function PracticeDrawer({ practice }) {
 
   return createPortal(
     <div
+      ref={backdropRef}
       className="anim-fade fixed inset-0 z-40 flex justify-end bg-black/40 backdrop-blur-[2px]"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) ui.closePractice();
@@ -157,12 +217,18 @@ function PracticeDrawer({ practice }) {
         className="practice-drawer relative flex h-[100dvh] w-full flex-col overflow-hidden border-t border-line-strong bg-panel shadow-2xl outline-none lg:h-full lg:w-[min(44rem,100vw)] lg:border-t-0 lg:border-l"
       >
         <div
-          className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-line-strong lg:hidden"
+          className="drag-surface mx-auto flex w-full shrink-0 justify-center pt-2 pb-1 lg:hidden"
+          onPointerDown={drag.handlers.onPointerDown}
           aria-hidden="true"
-        />
+        >
+          <span className="block h-1 w-10 rounded-full bg-line-strong" />
+        </div>
         <header className="topbar-safe shrink-0 border-b border-line">
           <div className="px-4 pt-2.5 sm:px-5 lg:pt-3.5">
-            <div className="flex items-start justify-between gap-3">
+            <div
+              className="drag-surface flex items-start justify-between gap-3"
+              onPointerDown={drag.handlers.onPointerDown}
+            >
               <div className="min-w-0">
                 <p className="kicker">
                   Entraînement
@@ -197,9 +263,10 @@ function PracticeDrawer({ practice }) {
             </div>
 
             <div
+              ref={tablistRef}
               role="tablist"
               aria-label="Activités d’entraînement"
-              className="-mb-px mt-2 flex gap-0.5 overflow-x-auto lg:mt-3"
+              className="tablist-scroll relative -mb-px mt-2 flex gap-0.5 overflow-x-auto lg:mt-3"
             >
               {PRACTICE_TABS.map((tab) => {
                 const Icon = TAB_ICONS[tab.id] ?? ListChecks;
@@ -207,6 +274,10 @@ function PracticeDrawer({ practice }) {
                 return (
                   <button
                     key={tab.id}
+                    ref={(node) => {
+                      if (node) tabButtonsRef.current.set(tab.id, node);
+                      else tabButtonsRef.current.delete(tab.id);
+                    }}
                     type="button"
                     role="tab"
                     id={`practice-tab-${tab.id}`}
@@ -214,17 +285,28 @@ function PracticeDrawer({ practice }) {
                     aria-controls={`practice-tabpanel-${tab.id}`}
                     title={tab.label}
                     onClick={() => ui.setPracticeTab(tab.id)}
-                    className={`inline-flex h-11 shrink-0 items-center gap-1.5 border-b-2 px-3 text-sm font-medium whitespace-nowrap transition-colors lg:h-9 lg:text-dense ${
-                      isActive
-                        ? 'border-accent text-accent'
-                        : 'border-transparent text-muted hover:border-line-strong hover:text-fg'
+                    className={`inline-flex h-11 shrink-0 items-center gap-1.5 px-3 text-sm font-medium whitespace-nowrap transition-colors duration-200 lg:h-9 lg:text-dense ${
+                      isActive ? 'text-accent' : 'text-muted hover:text-fg'
                     }`}
                   >
-                    <Icon size={16} aria-hidden="true" />
+                    <Icon
+                      size={16}
+                      className={isActive ? 'nav-icon-pop' : ''}
+                      aria-hidden="true"
+                    />
                     {tab.panelLabel}
                   </button>
                 );
               })}
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute bottom-0 h-0.5 rounded-full bg-accent transition-[left,width,opacity] duration-300 ease-paper"
+                style={{
+                  left: indicator.left + 10,
+                  width: Math.max(0, indicator.width - 20),
+                  opacity: indicator.ready ? 1 : 0,
+                }}
+              />
             </div>
           </div>
         </header>
@@ -240,7 +322,7 @@ function PracticeDrawer({ practice }) {
                   role="tabpanel"
                   aria-labelledby={`practice-tab-${tab.id}`}
                   hidden={!isActive}
-                  className="h-full"
+                  className="practice-tab-enter h-full"
                 >
                   {renderPanel(tab.id)}
                 </div>

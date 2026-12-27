@@ -542,14 +542,158 @@ html.dark .panel-raised {
   }
 }
 
+/* ── Navigation fluide et gestes tactiles ───────────────────────── */
+
+/* Entrée de page orientée selon le parcours : avant = depuis la droite, retour = depuis la gauche,
+   changement d’onglet = léger soulèvement. */
+.page-transition {
+  animation: studyai-page-enter 250ms var(--ease-paper) backwards;
+}
+
+.page-transition--forward {
+  --page-enter-x: 22px;
+  --page-enter-y: 0px;
+}
+
+.page-transition--back {
+  --page-enter-x: -22px;
+  --page-enter-y: 0px;
+}
+
+.page-transition--tab,
+.page-transition--none {
+  --page-enter-x: 0px;
+  --page-enter-y: 8px;
+}
+
+@keyframes studyai-page-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(var(--page-enter-x, 0px), var(--page-enter-y, 8px), 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.anim-crumb {
+  animation: studyai-crumb 200ms var(--ease-paper) backwards;
+}
+
+@keyframes studyai-crumb {
+  from {
+    opacity: 0;
+    transform: translateX(-5px);
+  }
+}
+
+/* Barre basse : pastille active, indicateur coulissant et rebond d’icône. */
+.mobile-nav-item {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.mobile-nav-pill {
+  background-color: transparent;
+  transition: background-color 260ms var(--ease-paper);
+}
+
+.mobile-nav-item.is-active .mobile-nav-pill {
+  background-color: var(--color-accent-soft);
+}
+
+.mobile-nav-item:active .mobile-nav-pill {
+  background-color: color-mix(in srgb, var(--color-accent) 16%, transparent);
+}
+
+.mobile-nav-icon {
+  transition: transform 260ms var(--ease-paper);
+}
+
+.mobile-nav-item.is-active .mobile-nav-icon {
+  transform: translateY(-1px) scale(1.1);
+}
+
+.mobile-nav-item:active .mobile-nav-icon {
+  transform: scale(0.86);
+  transition-duration: 90ms;
+}
+
+.nav-icon-pop {
+  animation: studyai-icon-pop 340ms var(--ease-paper);
+}
+
+@keyframes studyai-icon-pop {
+  0% {
+    transform: scale(0.8);
+  }
+  55% {
+    transform: scale(1.18) translateY(-1px);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+/* Zones de préhension : glisser une feuille vers le bas, un tiroir vers la gauche. */
+.drag-surface {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+@media (max-width: 1023px) {
+  .drag-surface {
+    touch-action: none;
+    cursor: grab;
+  }
+
+  .drag-surface:active {
+    cursor: grabbing;
+  }
+}
+
+.drawer-swipe {
+  touch-action: pan-y;
+  will-change: transform;
+}
+
+.tablist-scroll {
+  scrollbar-width: none;
+}
+
+.tablist-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.practice-tab-enter {
+  animation: studyai-tab-panel 220ms var(--ease-paper) backwards;
+}
+
+@keyframes studyai-tab-panel {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .anim-fade,
   .anim-rise,
   .anim-slide-in,
   .anim-slide-in-right,
   .modal-sheet,
-  .practice-drawer {
+  .practice-drawer,
+  .page-transition,
+  .anim-crumb,
+  .nav-icon-pop,
+  .practice-tab-enter {
     animation: none;
+  }
+
+  .mobile-nav-pill,
+  .mobile-nav-icon {
+    transition: none;
   }
 }
 

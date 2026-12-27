@@ -1,3 +1,4 @@
+import { useCallback } from 'react';
 import { Brain, LayoutDashboard, Search, Settings } from 'lucide-react';
 import { Link, useRouter } from '../lib/router.jsx';
 
@@ -13,36 +14,86 @@ const ITEMS = [
   { to: '/settings', label: 'Réglages', icon: Settings, match: ['settings'] },
 ];
 
+/** Remonte en douceur le conteneur de page lorsque l’onglet actif est retapé. */
+function scrollPageToTop() {
+  const main = document.getElementById('contenu');
+  if (!main) return;
+  const reduced =
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const scrollers = Array.from(main.querySelectorAll('*')).filter((element) => {
+    if (element.scrollTop <= 0) return false;
+    const style = window.getComputedStyle(element);
+    return (
+      (style.overflowY === 'auto' || style.overflowY === 'scroll') &&
+      element.scrollHeight > element.clientHeight + 4
+    );
+  });
+  for (const scroller of scrollers) {
+    scroller.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+  }
+}
+
 /** Barre de navigation basse, réservée au mobile et aux tablettes tactiles. */
 export function MobileNav() {
   const { route } = useRouter();
+  const activeIndex = ITEMS.findIndex((item) => item.match.includes(route.name));
+
+  const handleTap = useCallback(
+    (active) => (event) => {
+      if (!active) return;
+      event.preventDefault();
+      scrollPageToTop();
+    },
+    [],
+  );
 
   return (
     <nav
       aria-label="Navigation principale"
-      className="mobile-nav shrink-0 border-t border-line bg-panel lg:hidden"
+      className="mobile-nav relative shrink-0 border-t border-line bg-panel/95 backdrop-blur lg:hidden"
     >
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute top-0 left-0 h-0.5 w-1/4 transition-[transform,opacity] duration-300 ease-paper"
+        style={{
+          transform: `translate3d(${Math.max(activeIndex, 0) * 100}%, 0, 0)`,
+          opacity: activeIndex >= 0 ? 1 : 0,
+        }}
+      >
+        <span className="mx-auto block h-0.5 w-10 rounded-full bg-accent" />
+      </span>
+
       <ul className="grid grid-cols-4">
-        {ITEMS.map((item) => {
+        {ITEMS.map((item, index) => {
           const Icon = item.icon;
-          const active = item.match.includes(route.name);
+          const active = index === activeIndex;
           return (
             <li key={item.to}>
               <Link
                 to={item.to}
                 aria-current={active ? 'page' : undefined}
-                className={`relative flex min-h-[3.25rem] flex-col items-center justify-center gap-0.5 px-1 pt-1.5 pb-1 text-[11px] font-medium transition-colors ${
-                  active ? 'text-accent' : 'text-muted hover:text-fg'
+                onClick={handleTap(active)}
+                className={`mobile-nav-item relative flex min-h-[3.5rem] flex-col items-center justify-center gap-0.5 px-1 pt-1.5 pb-1 text-[11px] focus-visible:outline-none ${
+                  active ? 'is-active text-accent' : 'text-muted'
                 }`}
               >
+                <span className="mobile-nav-pill flex h-7 w-12 items-center justify-center rounded-full">
+                  <Icon
+                    key={active ? 'active' : 'idle'}
+                    size={20}
+                    strokeWidth={active ? 2.15 : 1.8}
+                    className={`mobile-nav-icon ${active ? 'nav-icon-pop' : ''}`}
+                    aria-hidden="true"
+                  />
+                </span>
                 <span
-                  className={`absolute top-0 h-0.5 w-8 rounded-full bg-accent transition-opacity ${
-                    active ? 'opacity-100' : 'opacity-0'
+                  className={`transition-colors duration-200 ${
+                    active ? 'font-semibold text-accent' : 'font-medium text-muted'
                   }`}
-                  aria-hidden="true"
-                />
-                <Icon size={20} aria-hidden="true" />
-                <span>{item.label}</span>
+                >
+                  {item.label}
+                </span>
               </Link>
             </li>
           );

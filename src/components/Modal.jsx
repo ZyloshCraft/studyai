@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
+import { useDragDismiss } from '../hooks/useDragDismiss.js';
 
 const SIZES = {
   sm: 'max-w-md',
@@ -18,10 +19,21 @@ const FOCUSABLE_SELECTOR =
  */
 export function Modal({ title, kicker, onClose, children, footer, size = 'md', busy = false }) {
   const dialogRef = useRef(null);
+  const backdropRef = useRef(null);
   const onCloseRef = useRef(onClose);
   const busyRef = useRef(busy);
   onCloseRef.current = onClose;
   busyRef.current = busy;
+
+  const drag = useDragDismiss({
+    axis: 'y',
+    media: '(max-width: 639px)',
+    targetRef: dialogRef,
+    backdropRef,
+    threshold: 96,
+    disabled: busy,
+    onDismiss: () => onCloseRef.current?.(),
+  });
 
   useEffect(() => {
     const previousActive = document.activeElement;
@@ -73,6 +85,7 @@ export function Modal({ title, kicker, onClose, children, footer, size = 'md', b
 
   return createPortal(
     <div
+      ref={backdropRef}
       className="anim-fade fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-[2px] sm:items-start sm:overflow-y-auto sm:p-4 sm:pt-[6vh]"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && !busy) onClose?.();
@@ -86,8 +99,17 @@ export function Modal({ title, kicker, onClose, children, footer, size = 'md', b
         tabIndex={-1}
         className={`modal-sheet relative flex max-h-[92dvh] w-full ${SIZES[size] ?? SIZES.md} flex-col overflow-hidden rounded-t-2xl border border-line-strong bg-panel shadow-2xl outline-none sm:max-h-[calc(100dvh-3rem)] sm:rounded-xl`}
       >
-        <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-line-strong sm:hidden" aria-hidden="true" />
-        <header className="flex shrink-0 items-start justify-between gap-4 border-b border-line px-4 py-3.5 sm:px-5 sm:py-4">
+        <div
+          className="drag-surface mx-auto flex w-full shrink-0 justify-center pt-2 pb-1 sm:hidden"
+          onPointerDown={drag.handlers.onPointerDown}
+          aria-hidden="true"
+        >
+          <span className="h-1 w-10 rounded-full bg-line-strong" />
+        </div>
+        <header
+          className="drag-surface flex shrink-0 items-start justify-between gap-4 border-b border-line px-4 py-3.5 sm:px-5 sm:py-4"
+          onPointerDown={drag.handlers.onPointerDown}
+        >
           <div className="min-w-0">
             {kicker ? <p className="kicker">{kicker}</p> : null}
             <h2 className="mt-1 truncate font-display text-2xl leading-tight font-medium text-fg">{title}</h2>

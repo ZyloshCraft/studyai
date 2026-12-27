@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   BookOpen,
   Brain,
@@ -25,6 +25,7 @@ import { useSettings } from '../context/SettingsContext.jsx';
 import { useGamification } from '../context/GamificationContext.jsx';
 import { useUi } from '../context/UiContext.jsx';
 import { useLibraryActions } from '../hooks/useLibraryActions.js';
+import { useDragDismiss } from '../hooks/useDragDismiss.js';
 import { formatNumber } from '../lib/format.js';
 import { resourceTypeIcon } from './ResourceTypeBadge.jsx';
 
@@ -525,6 +526,64 @@ export function Sidebar() {
   const ui = useUi();
   const { pathname } = useRouter();
   const { sidebarOpen, setSidebarOpen } = ui;
+  const panelRef = useRef(null);
+  const backdropRef = useRef(null);
+
+  // Glissement depuis le bord gauche de l’écran pour ouvrir le tiroir.
+  useEffect(() => {
+    if (sidebarOpen) return undefined;
+    if (typeof window.matchMedia !== 'function' || !window.matchMedia('(max-width: 1023px)').matches) {
+      return undefined;
+    }
+    let gesture = null;
+
+    const detach = () => {
+      if (!gesture) return;
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onEnd);
+      window.removeEventListener('pointercancel', onEnd);
+      gesture = null;
+    };
+    function onMove(event) {
+      if (!gesture || event.pointerId !== gesture.id) return;
+      const dx = event.clientX - gesture.x;
+      const dy = event.clientY - gesture.y;
+      if (Math.abs(dy) > 16 && Math.abs(dy) >= Math.abs(dx)) {
+        detach();
+        return;
+      }
+      if (dx > 52 && dx > Math.abs(dy) * 1.4) {
+        detach();
+        setSidebarOpen(true);
+      }
+    }
+    function onEnd(event) {
+      if (gesture && event.pointerId === gesture.id) detach();
+    }
+    const onDown = (event) => {
+      if (!event.isPrimary || event.pointerType === 'mouse' || gesture) return;
+      if (event.clientX > 26) return;
+      gesture = { id: event.pointerId, x: event.clientX, y: event.clientY };
+      window.addEventListener('pointermove', onMove, { passive: true });
+      window.addEventListener('pointerup', onEnd);
+      window.addEventListener('pointercancel', onEnd);
+    };
+    window.addEventListener('pointerdown', onDown, { passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', onDown);
+      detach();
+    };
+  }, [sidebarOpen, setSidebarOpen]);
+
+  // Glissement vers la gauche sur le tiroir ouvert pour le refermer.
+  const drag = useDragDismiss({
+    axis: 'x',
+    media: '(max-width: 1023px)',
+    targetRef: panelRef,
+    backdropRef,
+    threshold: 84,
+    onDismiss: () => setSidebarOpen(false),
+  });
 
   useEffect(() => {
     setSidebarOpen(false);
@@ -548,11 +607,16 @@ export function Sidebar() {
       {sidebarOpen ? (
         <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation">
           <div
+            ref={backdropRef}
             className="anim-fade absolute inset-0 bg-black/40 backdrop-blur-[2px]"
             onClick={() => setSidebarOpen(false)}
             aria-hidden="true"
           />
-          <div className="anim-slide-in relative flex h-full w-[min(20rem,88vw)] flex-col border-r border-line-strong bg-panel shadow-xl">
+          <div
+            ref={panelRef}
+            onPointerDown={drag.handlers.onPointerDown}
+            className="anim-slide-in drawer-swipe relative flex h-full w-[min(20rem,88vw)] flex-col border-r border-line-strong bg-panel shadow-xl"
+          >
             <SidebarBody onNavigate={() => setSidebarOpen(false)} onClose={() => setSidebarOpen(false)} />
           </div>
         </div>

@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 const RouterContext = createContext(null);
 
@@ -16,6 +16,20 @@ export function parseRoute(pathname) {
   return { name: 'not-found', path };
 }
 
+/** Profondeur de la route : sert à orienter l’animation d’entrée (aller / retour). */
+function routeDepth(pathname) {
+  switch (parseRoute(pathname).name) {
+    case 'subject':
+      return 1;
+    case 'chapter':
+      return 2;
+    case 'resource':
+      return 3;
+    default:
+      return 0;
+  }
+}
+
 function currentLocation() {
   return {
     pathname: window.location.pathname || '/',
@@ -24,11 +38,47 @@ function currentLocation() {
   };
 }
 
+function pathnameOf(to) {
+  return to.split(/[?#]/)[0] || '/';
+}
+
+function storedIndex() {
+  const raw = window.history.state?.studyaiIndex;
+  return Number.isInteger(raw) ? raw : 0;
+}
+
 export function RouterProvider({ children }) {
-  const [location, setLocation] = useState(currentLocation);
+  const [state, setState] = useState(() => ({
+    location: currentLocation(),
+    direction: 'none',
+    seq: 0,
+  }));
+  const indexRef = useRef(0);
 
   useEffect(() => {
-    const onPop = () => setLocation(currentLocation());
+    // Marque l'entrée d'historique courante pour distinguer retours et avancées.
+    indexRef.current = storedIndex();
+    try {
+      window.history.replaceState(
+        { ...(window.history.state || {}), studyaiIndex: indexRef.current },
+        '',
+      );
+    } catch {
+      // Historique non modifiable : la direction retombera sur l'animation d'onglet.
+    }
+
+    const onPop = () => {
+      const nextIndex = storedIndex();
+      let direction = 'tab';
+      if (nextIndex < indexRef.current) direction = 'back';
+      else if (nextIndex > indexRef.current) direction = 'forward';
+      indexRef.current = nextIndex;
+      setState((previous) => ({
+        location: currentLocation(),
+        direction,
+        seq: previous.seq + 1,
+      }));
+    };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
@@ -38,18 +88,45 @@ export function RouterProvider({ children }) {
       console.warn(`Navigation refusée vers « ${String(to)} » : le chemin doit commencer par « / ».`);
       return;
     }
-    if (replace) window.history.replaceState({}, '', to);
-    else window.history.pushState({}, '', to);
-    setLocation(currentLocation());
+    const fromPath = window.location.pathname || '/';
+    const toPath = pathnameOf(to);
+    let direction = 'tab';
+    if (toPath !== fromPath) {
+      const fromDepth = routeDepth(fromPath);
+      const toDepth = routeDepth(toPath);
+      if (toDepth > fromDepth) direction = 'forward';
+      else if (toDepth < fromDepth) direction = 'back';
+    }
+
+    if (replace) {
+      try {
+        window.history.replaceState(
+          { ...(window.history.state || {}), studyaiIndex: indexRef.current },
+          '',
+          to,
+        );
+      } catch {
+        window.history.replaceState({}, '', to);
+      }
+    } else {
+      indexRef.current += 1;
+      window.history.pushState({ studyaiIndex: indexRef.current }, '', to);
+    }
+    setState((previous) => ({
+      location: currentLocation(),
+      direction: replace ? 'none' : direction,
+      seq: previous.seq + 1,
+    }));
   }, []);
 
   const value = useMemo(
     () => ({
-      ...location,
-      route: parseRoute(location.pathname),
+      ...state.location,
+      route: parseRoute(state.location.pathname),
       navigate,
+      transition: { seq: state.seq, direction: state.direction },
     }),
-    [location, navigate],
+    [state, navigate],
   );
 
   return <RouterContext.Provider value={value}>{children}</RouterContext.Provider>;

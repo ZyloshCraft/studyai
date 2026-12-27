@@ -10,7 +10,7 @@ import { useRouter } from '../lib/router.jsx';
 
 /** Coque de l'application : barre latérale, barre supérieure, contenu, navigation mobile, palette, modales et entraînement. */
 export function AppShell({ children }) {
-  const { pathname } = useRouter();
+  const { pathname, transition } = useRouter();
   const { closePractice } = useUi();
 
   // Changer de page referme le panneau d’entraînement (il est lié à un chapitre précis).
@@ -24,7 +24,13 @@ export function AppShell({ children }) {
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar />
         <main id="contenu" className="min-h-0 flex-1 overflow-hidden">
-          {children}
+          <div
+            key={pathname}
+            className={`page-transition page-transition--${transition.direction} h-full`}
+            data-direction={transition.direction}
+          >
+            {children}
+          </div>
         </main>
         <MobileNav />
       </div>

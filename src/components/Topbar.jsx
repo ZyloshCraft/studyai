@@ -95,7 +95,8 @@ export function Topbar() {
                   </Link>
                 ) : (
                   <span
-                    className={`truncate ${isLast ? 'font-medium text-fg' : 'text-muted'}`}
+                    key={crumb.label}
+                    className={`anim-crumb block truncate ${isLast ? 'font-medium text-fg' : 'text-muted'}`}
                     aria-current={isLast ? 'page' : undefined}
                     title={crumb.label}
                   >
