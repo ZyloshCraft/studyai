@@ -16,7 +16,14 @@ export async function startTestServer(options = {}) {
   const uploadsDir = path.join(tempDir, 'uploads');
   fs.mkdirSync(uploadsDir, { recursive: true });
   const db = openDatabase(':memory:');
-  const app = createApp({ db, uploadsDir, autoFormat: options.autoFormat === true });
+  const app = createApp({
+    db,
+    uploadsDir,
+    autoFormat: options.autoFormat === true,
+    auth: options.auth === undefined ? false : options.auth,
+    distDir: options.distDir,
+    serveFrontend: options.serveFrontend,
+  });
   const server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const { port } = server.address();

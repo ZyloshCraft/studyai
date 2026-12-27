@@ -8,6 +8,7 @@ import { RouterProvider } from './lib/router.jsx';
 import { ErrorBoundary } from './components/ErrorBoundary.jsx';
 import { ThemeProvider } from './context/ThemeContext.jsx';
 import { ToastProvider } from './context/ToastContext.jsx';
+import { AuthProvider } from './context/AuthContext.jsx';
 import { SettingsProvider } from './context/SettingsContext.jsx';
 import { LibraryProvider } from './context/LibraryContext.jsx';
 import { GamificationProvider } from './context/GamificationContext.jsx';
@@ -24,19 +25,30 @@ createRoot(container).render(
     <ErrorBoundary>
       <ThemeProvider>
         <ToastProvider>
-          <SettingsProvider>
-            <LibraryProvider>
-              <GamificationProvider>
-                <UiProvider>
-                  <RouterProvider>
-                    <App />
-                  </RouterProvider>
-                </UiProvider>
-              </GamificationProvider>
-            </LibraryProvider>
-          </SettingsProvider>
+          <AuthProvider>
+            <SettingsProvider>
+              <LibraryProvider>
+                <GamificationProvider>
+                  <UiProvider>
+                    <RouterProvider>
+                      <App />
+                    </RouterProvider>
+                  </UiProvider>
+                </GamificationProvider>
+              </LibraryProvider>
+            </SettingsProvider>
+          </AuthProvider>
         </ToastProvider>
       </ThemeProvider>
     </ErrorBoundary>
   </StrictMode>,
 );
+
+// PWA : le service worker n'est enregistré qu'en production (build servi par le serveur).
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {
+      // Installation hors ligne indisponible (navigateur ou contexte non sécurisé) : l'app reste fonctionnelle.
+    });
+  });
+}

@@ -30,13 +30,14 @@ function main() {
       .map((id) => aiConfig.providers[id])
       .filter((provider) => provider.ready)
       .map((provider) => `${provider.label} (${provider.model})`);
-    console.log(`StudyAI API prête sur http://${host}:${port}`);
+    console.log(`StudyAI prête sur http://${host}:${port}`);
+    console.log(`Accès protégé par code : ${app.locals.authRequired ? 'oui' : 'non (développement local)'}`);
     console.log(`Base SQLite : ${DB_PATH}`);
     console.log(`Fichiers importés : ${UPLOADS_DIR}`);
     console.log(
       ready.length > 0
         ? `Providers IA prêts : ${ready.join(' → ')}`
-        : "Aucun provider IA prêt : renseignez les clés dans .env ou activez Ollama (les imports et la bibliothèque restent disponibles).",
+        : "Aucun provider IA prêt : ajoutez une clé API dans les paramètres IA (les imports et la bibliothèque restent disponibles).",
     );
   });
 

@@ -2,7 +2,7 @@
   "name": "studyai",
   "version": "0.1.0",
   "private": true,
-  "description": "Révision assistée par IA, auto-hébergée et 100 % locale.",
+  "description": "Révision assistée par IA, auto-hébergée sur votre serveur.",
   "type": "module",
   "engines": {
     "node": ">=22.13.0"
@@ -17,6 +17,7 @@
     "seed": "node server/db/seed.js",
     "db:reset": "node server/db/seed.js --reset",
     "db:verify": "node server/db/verify.js",
+    "hash-code": "node server/scripts/hash-access-code.js",
     "test": "node --test --test-concurrency=1 server/tests"
   },
   "dependencies": {

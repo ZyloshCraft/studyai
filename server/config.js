@@ -52,3 +52,4 @@ export const DATA_DIR = path.resolve(ROOT_DIR, env('DATA_DIR', 'data'));
 export const DB_PATH = path.join(DATA_DIR, 'app.db');
 export const UPLOADS_DIR = path.join(DATA_DIR, 'uploads');
 export const SCHEMA_PATH = path.join(ROOT_DIR, 'server', 'db', 'schema.sql');
+export const DIST_DIR = path.join(ROOT_DIR, 'dist');

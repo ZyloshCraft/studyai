@@ -164,7 +164,11 @@ export function ResourcePage() {
 
   const [data, setData] = useState({ id: null, resource: null, status: 'loading', error: null });
   const [reloadTick, setReloadTick] = useState(0);
-  const [mode, setMode] = useState('split');
+  // Sur mobile et tablette, le lecteur s'ouvre sur un seul panneau (Rendu) ; le côte à côte reste dispo sur grand écran.
+  const [mode, setMode] = useState(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return 'split';
+    return window.matchMedia('(min-width: 1024px)').matches ? 'split' : 'rendered';
+  });
   const [copied, setCopied] = useState(false);
   const [formatBusy, setFormatBusy] = useState(false);
   const copyTimer = useRef(null);

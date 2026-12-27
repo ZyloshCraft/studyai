@@ -6,6 +6,7 @@ import {
   Flame,
   Folder,
   LayoutDashboard,
+  LogOut,
   Pencil,
   Plus,
   Settings,
@@ -15,6 +16,8 @@ import {
   X,
 } from 'lucide-react';
 import { Link, useRouter } from '../lib/router.jsx';
+import { BrandMark } from './BrandMark.jsx';
+import { useAuth } from '../context/AuthContext.jsx';
 import { useLibrary } from '../context/LibraryContext.jsx';
 import { useSettings } from '../context/SettingsContext.jsx';
 import { useGamification } from '../context/GamificationContext.jsx';
@@ -40,24 +43,6 @@ const ROW_ACTIONS =
 
 const ICON_ACTION = 'flex h-7 w-7 items-center justify-center rounded-md text-dim transition-colors hover:bg-raised hover:text-accent';
 const ICON_DANGER = 'flex h-7 w-7 items-center justify-center rounded-md text-dim transition-colors hover:bg-raised hover:text-danger';
-
-function BrandMark() {
-  return (
-    <svg
-      viewBox="0 0 20 20"
-      className="h-5 w-5 shrink-0 text-accent"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <rect x="3.75" y="2.25" width="12.5" height="15.5" rx="1.5" />
-      <path d="M7 2.25v15.5" />
-    </svg>
-  );
-}
 
 function AiFooter() {
   const { ai, status, lastUsage } = useSettings();
@@ -182,10 +167,22 @@ function GamificationFooter() {
 
 function SidebarBody({ onNavigate, onClose }) {
   const { subjects, status, reload } = useLibrary();
+  const { required: authRequired, logout } = useAuth();
   const ui = useUi();
   const { route } = useRouter();
   const actions = useLibraryActions();
   const [collapsed, setCollapsed] = useState(readCollapsed);
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  const handleLogout = async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      await logout();
+    } finally {
+      setLoggingOut(false);
+    }
+  };
 
   useEffect(() => {
     try {
@@ -503,6 +500,17 @@ function SidebarBody({ onNavigate, onClose }) {
       <div className="flex shrink-0 flex-col gap-2.5 border-t border-line px-4 py-3">
         <GamificationFooter />
         <AiFooter />
+        {authRequired ? (
+          <button
+            type="button"
+            onClick={handleLogout}
+            disabled={loggingOut}
+            className="flex items-center gap-2 text-xs text-muted transition-colors hover:text-danger disabled:opacity-60"
+          >
+            <LogOut size={16} aria-hidden="true" />
+            {loggingOut ? 'Déconnexion…' : 'Se déconnecter'}
+          </button>
+        ) : null}
       </div>
     </div>
   );

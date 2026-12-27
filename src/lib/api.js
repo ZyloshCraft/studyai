@@ -28,10 +28,10 @@ async function request(path, { method = 'GET', body, signal } = {}) {
     response = await fetch(`${API_BASE}${path}`, { method, headers, body: payload, signal });
   } catch (error) {
     if (error?.name === 'AbortError') throw error;
-    throw new ApiError("Serveur local injoignable. Lancez « npm run dev » puis réessayez.", {
-      status: 0,
-      code: 'NETWORK_ERROR',
-    });
+    throw new ApiError(
+      'Serveur injoignable. Vérifiez votre connexion puis réessayez.',
+      { status: 0, code: 'NETWORK_ERROR' },
+    );
   }
 
   const text = await response.text();
@@ -45,6 +45,9 @@ async function request(path, { method = 'GET', body, signal } = {}) {
   }
 
   if (!response.ok) {
+    if (response.status === 401 && !path.startsWith('/auth/') && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('studyai:auth-required'));
+    }
     const message = data?.error?.message || `Erreur HTTP ${response.status}.`;
     throw new ApiError(message, {
       status: response.status,
@@ -58,6 +61,10 @@ async function request(path, { method = 'GET', body, signal } = {}) {
 
 export const api = {
   getHealth: () => request('/health'),
+
+  getAuthStatus: () => request('/auth/status'),
+  login: (code) => request('/auth/login', { method: 'POST', body: { code } }),
+  logout: () => request('/auth/logout', { method: 'POST' }),
 
   listSubjects: () => request('/subjects'),
   createSubject: (payload) => request('/subjects', { method: 'POST', body: payload }),

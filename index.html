@@ -2,12 +2,18 @@
 <html lang="fr">
   <head>
     <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#f5f7fb" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="theme-color" content="#f7f4ee" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="StudyAI" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta
       name="description"
-      content="StudyAI — révision assistée par IA, auto-hébergée et 100 % locale."
+      content="StudyAI — révision assistée par IA : cours, fiches et entraînement réunis dans un même espace."
     />
     <title>StudyAI — Révision assistée</title>
     <script>
@@ -17,7 +23,7 @@
           if (localStorage.getItem('studyai.theme') === 'dark') {
             document.documentElement.classList.add('dark');
             var meta = document.querySelector('meta[name="theme-color"]');
-            if (meta) meta.setAttribute('content', '#0b1220');
+            if (meta) meta.setAttribute('content', '#161513');
           }
         } catch (error) {
           /* stockage indisponible : le thème clair par défaut s'applique */
