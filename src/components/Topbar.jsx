@@ -17,6 +17,8 @@ function useBreadcrumbs() {
       return [{ label: 'Tableau de bord' }];
     case 'settings':
       return [{ label: 'Paramètres IA' }];
+    case 'search':
+      return [{ label: 'Recherche' }];
     case 'subject': {
       const subject = findSubject(subjects, route.id);
       return [

@@ -14,6 +14,7 @@ import { createGamificationRouter } from './modules/gamification/gamification.ro
 import { createQuizRouter } from './modules/quiz/quiz.routes.js';
 import { createExercisesRouter } from './modules/exercises/exercises.routes.js';
 import { createChatRouter } from './modules/chat/chat.routes.js';
+import { createSearchRouter } from './modules/search/search.routes.js';
 
 const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
@@ -87,6 +88,7 @@ export function createApp({
   app.use('/api', createQuizRouter(db));
   app.use('/api', createExercisesRouter(db, uploadsDir));
   app.use('/api', createChatRouter(db));
+  app.use('/api/search', createSearchRouter(db));
 
   // Toute route /api inconnue reste une 404 JSON (jamais le index.html de la SPA).
   app.use('/api', notFoundHandler);

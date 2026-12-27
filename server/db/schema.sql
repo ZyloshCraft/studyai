@@ -270,3 +270,44 @@ AFTER UPDATE ON daily_activity FOR EACH ROW WHEN NEW.updated_at = OLD.updated_at
 BEGIN
   UPDATE daily_activity SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE day = NEW.day;
 END;
+
+-- ─────────────────────────────────────────────────────────────────────────────
+-- Recherche plein texte (FTS5) sur les ressources
+-- Table à contenu externe : l'index ne duplique pas le texte des ressources.
+-- `remove_diacritics 2` rend la recherche insensible aux accents (é = e, œ géré
+-- par la normalisation côté requête). Les triggers gardent l'index synchronisé
+-- à chaque création, modification (titre, texte brut, texte mis en forme) ou
+-- suppression, y compris via ON DELETE CASCADE.
+-- ─────────────────────────────────────────────────────────────────────────────
+
+CREATE VIRTUAL TABLE IF NOT EXISTS resources_fts USING fts5(
+  title,
+  content,
+  formatted_content,
+  content='resources',
+  content_rowid='id',
+  tokenize='unicode61 remove_diacritics 2'
+);
+
+CREATE TRIGGER IF NOT EXISTS trg_resources_fts_insert
+AFTER INSERT ON resources FOR EACH ROW
+BEGIN
+  INSERT INTO resources_fts(rowid, title, content, formatted_content)
+  VALUES (new.id, new.title, new.content, new.formatted_content);
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_resources_fts_delete
+AFTER DELETE ON resources FOR EACH ROW
+BEGIN
+  INSERT INTO resources_fts(resources_fts, rowid, title, content, formatted_content)
+  VALUES ('delete', old.id, old.title, old.content, old.formatted_content);
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_resources_fts_update
+AFTER UPDATE OF title, content, formatted_content ON resources FOR EACH ROW
+BEGIN
+  INSERT INTO resources_fts(resources_fts, rowid, title, content, formatted_content)
+  VALUES ('delete', old.id, old.title, old.content, old.formatted_content);
+  INSERT INTO resources_fts(rowid, title, content, formatted_content)
+  VALUES (new.id, new.title, new.content, new.formatted_content);
+END;

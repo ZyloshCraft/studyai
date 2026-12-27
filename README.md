@@ -3,6 +3,7 @@
 Application web de révision auto-hébergée (Raspberry Pi) et installable en PWA sur Android : organisez vos cours en **matières → chapitres → ressources**, lisez-les côte à côte avec leur source (Markdown, LaTeX, code), et entraînez-vous avec l'IA :
 
 - **mise en forme IA à l'import** : le texte brut (PDF ou collé) est remis en forme automatiquement en Markdown propre et formules LaTeX quand un provider IA est prêt, avec repli sur le texte brut sinon ;
+- **recherche plein texte** (SQLite FTS5) dans les titres et le contenu des cours, insensible aux accents et à la casse, avec extraits surlignés, accessible par la palette `Ctrl+K` ou la page `/search` ;
 - **QCM & Vrai/Faux** corrigés avec explication, en correction immédiate ou en fin de série ;
 - **textes à trous & définitions** avec tolérance casse/accents/espaces et vérification sémantique optionnelle ;
 - **exercices d'application** notés sur 20 avec barème point par point, copie texte ou photo de brouillon, et exercice de remédiation ciblé sur vos erreurs ;
@@ -142,6 +143,18 @@ Routes HTTP correspondantes (toutes renvoient la configuration IA publique, sans
 | --- | --- | --- |
 | `POST` | `/api/resources/:id/format` | Relance la mise en forme IA (202 + ressource `pending` ; 409 `FORMAT_IN_PROGRESS` si déjà en cours, 400 sans texte, 422 `FORMAT_TEXT_TOO_LONG`, 503 `AI_NOT_CONFIGURED`). |
 | `GET` | `/api/resources/:id` | Renvoie la ressource avec `formatStatus`, `formatProgress`, `formatError` et `formattedContent` quand il est prêt. |
+
+## Recherche plein texte
+
+La recherche repose sur l'index FTS5 `resources_fts` (table à contenu externe sur `resources`, tokenizer `unicode61 remove_diacritics 2`), qui couvre le titre, le texte brut (`content`) et la version mise en forme par l'IA (`formatted_content`). Des triggers le tiennent synchronisé à chaque création, modification ou suppression, y compris par cascade ; une base existante sans index est reconstruite automatiquement à l'ouverture (`rebuild`).
+
+- **Requête** : les mots sont découpés en lettres/chiffres (les opérateurs FTS saisis par l'utilisateur deviennent de simples mots, aucune erreur de syntaxe), 2 caractères minimum, 12 mots maximum, longueur totale bornée à 300 caractères. Tous les mots doivent être présents (ET logique) ; un mot est cherché comme début de mot (`photosyn` trouve `photosynthèse`). Casse et accents sont ignorés (`biodiversite` trouve `biodiversité`).
+- **Résultats** : classés par pertinence BM25 (titre pondéré plus fort que le texte mis en forme, lui-même plus fort que le brut), avec un extrait nettoyé (Markdown retiré, ~240 caractères) centré sur la première correspondance et les plages à surligner (`highlights`).
+- **Interface** : page `/search?q=…` (champ de recherche, états vides/erreur/chargement, résultats cliquables, mobile-friendly) et palette `Ctrl+K` qui interroge l'API à la frappe et surligne les extraits.
+
+| Méthode | Route | Rôle |
+| --- | --- | --- |
+| `GET` | `/api/search?q=…&limit=20` | Résultats `{ query, tokens, count, results: [{ resourceId, title, type, snippet, highlights, chapter, subject, score }] }`. `limit` entre 1 et 50 (20 par défaut), `q` ≤ 300 caractères (400 sinon) ; `q` vide ou sans mot d'au moins 2 caractères renvoie 200 avec `results: []`. Protégée par le code d'accès comme le reste de `/api`. |
 
 ## PWA Android et accès mobile
 

@@ -9,6 +9,7 @@ import {
   LogOut,
   Pencil,
   Plus,
+  Search,
   Settings,
   Trash2,
   Trophy,
@@ -238,6 +239,7 @@ function SidebarBody({ onNavigate, onClose }) {
 
       <nav aria-label="Navigation principale" className="shrink-0 space-y-0.5 border-b border-line py-2.5">
         {navLink('/', 'Tableau de bord', LayoutDashboard, route.name === 'dashboard')}
+        {navLink('/search', 'Recherche', Search, route.name === 'search')}
         {navLink('/settings', 'Paramètres IA', Settings, route.name === 'settings')}
       </nav>
 

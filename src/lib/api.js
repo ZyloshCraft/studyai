@@ -132,4 +132,10 @@ export const api = {
     request(`/chat-threads/${id}`, { method: 'PATCH', body: payload }),
   convertChatMessageToQuestion: (messageId) =>
     request(`/chat-messages/${messageId}/to-question`, { method: 'POST' }),
+
+  search: (query, { limit, signal } = {}) => {
+    const params = new URLSearchParams({ q: String(query ?? '') });
+    if (limit !== undefined && limit !== null) params.set('limit', String(limit));
+    return request(`/search?${params.toString()}`, { signal });
+  },
 };

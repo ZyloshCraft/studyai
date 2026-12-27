@@ -7,6 +7,7 @@ import {
   Folder,
   FolderPlus,
   LayoutDashboard,
+  Loader2,
   Moon,
   Search,
   Settings,
@@ -19,8 +20,10 @@ import { useTheme } from '../context/ThemeContext.jsx';
 import { useUi } from '../context/UiContext.jsx';
 import { findChapter, findResource } from '../lib/library.js';
 import { normalizeSearch } from '../lib/format.js';
+import { api } from '../lib/api.js';
 import { resourceTypeIcon } from './ResourceTypeBadge.jsx';
 import { resourceTypeMeta } from '../lib/constants.js';
+import { HighlightedText } from './HighlightedText.jsx';
 
 /**
  * Palette de commandes (Ctrl/Cmd+K) : actions rapides et navigation dans
@@ -35,6 +38,7 @@ export function CommandPalette() {
 
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
+  const [fullText, setFullText] = useState({ status: 'idle', query: '', results: [] });
   const itemRefs = useRef(new Map());
 
   useEffect(() => {
@@ -121,6 +125,15 @@ export function CommandPalette() {
         run: () => navigate('/'),
       },
       {
+        id: 'action-search',
+        group: 'Navigation',
+        label: 'Recherche dans les cours',
+        hint: 'Rechercher un mot dans le contenu des ressources',
+        keywords: 'recherche trouver mot contenu texte plein texte',
+        icon: Search,
+        run: () => navigate('/search'),
+      },
+      {
         id: 'action-settings',
         group: 'Navigation',
         label: 'Paramètres IA',
@@ -168,7 +181,7 @@ export function CommandPalette() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [subjects, route, navigate, ui.openSubjectModal, ui.openChapterModal, ui.openImportModal, isDark, toggleTheme]);
 
-  const results = useMemo(() => {
+  const localResults = useMemo(() => {
     const tokens = normalizeSearch(query).split(/\s+/).filter(Boolean);
     if (tokens.length === 0) return items.slice(0, 80);
     const matches = items.filter((item) => {
@@ -178,7 +191,78 @@ export function CommandPalette() {
     return matches.slice(0, 80);
   }, [items, query]);
 
+  // Recherche plein texte dans les ressources (débouncée, annulée à chaque frappe).
+  useEffect(() => {
+    if (!paletteOpen) return undefined;
+    const trimmed = query.trim();
+    if (trimmed.length < 2) {
+      setFullText({ status: 'idle', query: '', results: [] });
+      return undefined;
+    }
+    const controller = new AbortController();
+    setFullText((previous) => ({
+      status: 'loading',
+      query: trimmed,
+      results: previous.query === trimmed ? previous.results : [],
+    }));
+    const timer = setTimeout(() => {
+      api
+        .search(trimmed, { limit: 8, signal: controller.signal })
+        .then((data) => {
+          if (controller.signal.aborted) return;
+          setFullText({ status: 'ready', query: trimmed, results: Array.isArray(data?.results) ? data.results : [] });
+        })
+        .catch((error) => {
+          if (error?.name === 'AbortError' || controller.signal.aborted) return;
+          setFullText({ status: 'error', query: trimmed, results: [] });
+        });
+    }, 180);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [query, paletteOpen]);
+
+  const results = useMemo(() => {
+    const trimmed = query.trim();
+    const combined = [...localResults];
+    if (trimmed.length < 2) return combined;
+
+    const shownResources = new Set(
+      localResults
+        .filter((item) => typeof item.id === 'string' && item.id.startsWith('resource-'))
+        .map((item) => Number(item.id.slice('resource-'.length))),
+    );
+    for (const hit of fullText.results) {
+      if (shownResources.has(hit.resourceId)) continue;
+      combined.push({
+        id: `fulltext-${hit.resourceId}`,
+        group: 'Dans les cours',
+        label: hit.title,
+        hint: `${hit.subject.name} · ${hit.chapter.title}`,
+        snippet: hit.snippet,
+        highlights: hit.highlights,
+        keywords: '',
+        icon: resourceTypeIcon(hit.type),
+        run: () => navigate(`/resources/${hit.resourceId}`),
+      });
+    }
+    if (fullText.results.length > 0 || localResults.length > 0 || fullText.status === 'error') {
+      combined.push({
+        id: 'fulltext-all',
+        group: 'Recherche',
+        label: `Voir tous les résultats pour « ${trimmed} »`,
+        hint: 'Ouvrir la page de recherche complète',
+        keywords: '',
+        icon: Search,
+        run: () => navigate(`/search?q=${encodeURIComponent(trimmed)}`),
+      });
+    }
+    return combined;
+  }, [localResults, fullText, query, navigate]);
+
   const safeIndex = results.length === 0 ? -1 : Math.min(activeIndex, results.length - 1);
+  const searchPending = query.trim().length >= 2 && fullText.status === 'loading';
 
   useEffect(() => {
     setActiveIndex(0);
@@ -251,7 +335,7 @@ export function CommandPalette() {
             autoFocus
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Rechercher une matière, un chapitre, une ressource, une action…"
+            placeholder="Rechercher un cours, un mot-clé, une action…"
             className="h-12 min-w-0 flex-1 bg-transparent text-sm text-fg outline-none placeholder:text-dim"
             spellCheck="false"
             autoComplete="off"
@@ -262,11 +346,20 @@ export function CommandPalette() {
         </div>
 
         <div id="palette-results" role="listbox" aria-label="Résultats" className="min-h-0 flex-1 overflow-y-auto p-2">
-          {results.length === 0 ? (
+          {searchPending ? (
+            <p className="flex items-center gap-2 px-3 pt-2 pb-1 text-xs text-dim" role="status">
+              <Loader2 size={14} className="animate-spin text-accent" aria-hidden="true" />
+              Recherche dans le contenu des cours…
+            </p>
+          ) : null}
+          {fullText.status === 'error' && query.trim().length >= 2 ? (
+            <p className="px-3 pt-2 pb-1 text-xs text-danger">Recherche dans le contenu des cours indisponible.</p>
+          ) : null}
+          {results.length === 0 && !searchPending ? (
             <div className="flex flex-col items-center justify-center gap-1.5 px-4 py-10 text-center">
               <p className="text-sm text-muted">Aucun résultat pour « {query.trim()} ».</p>
               <p className="text-xs text-dim">
-                Essayez un titre, une matière ou « importer »
+                Essayez un autre mot-clé ou ouvrez la page Recherche pour explorer le contenu des cours.
               </p>
             </div>
           ) : (
@@ -293,14 +386,14 @@ export function CommandPalette() {
                         if (activeIndex !== index) setActiveIndex(index);
                       }}
                       onClick={() => runItem(item)}
-                      className={`flex w-full items-center gap-3 border-l-2 px-3 py-2 text-left transition-colors ${
+                      className={`flex w-full items-start gap-3 border-l-2 px-3 py-2 text-left transition-colors ${
                         active
                           ? 'border-accent bg-accent-soft'
                           : 'border-transparent hover:bg-surface/70'
                       }`}
                     >
                       <span
-                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md border ${
+                        className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md border ${
                           active
                             ? 'border-accent/30 bg-panel text-accent'
                             : 'border-line bg-surface text-muted'
@@ -313,9 +406,14 @@ export function CommandPalette() {
                         {item.hint ? (
                           <span className="block truncate text-xs text-dim">{item.hint}</span>
                         ) : null}
+                        {item.snippet ? (
+                          <span className="mt-0.5 line-clamp-2 block text-xs leading-relaxed text-muted">
+                            <HighlightedText text={item.snippet} highlights={item.highlights} />
+                          </span>
+                        ) : null}
                       </span>
                       {active ? (
-                        <CornerDownLeft size={16} className="shrink-0 text-accent" aria-hidden="true" />
+                        <CornerDownLeft size={16} className="mt-1 shrink-0 text-accent" aria-hidden="true" />
                       ) : null}
                     </button>
                   );

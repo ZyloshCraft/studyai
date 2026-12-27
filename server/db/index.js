@@ -24,6 +24,32 @@ function applyMigrations(db) {
   }
 }
 
+function tableExists(db, name) {
+  return Boolean(db.prepare("SELECT 1 AS ok FROM sqlite_master WHERE type = 'table' AND name = ?").get(name));
+}
+
+/**
+ * Synchronise l'index FTS5 avec la table `resources`.
+ * - Base antérieure à la recherche plein texte (table absente avant le schéma) : reconstruction.
+ * - Index désynchronisé (nombre de documents indexés différent du nombre de ressources, ex.
+ *   sauvegarde restaurée partiellement ou table recréée) : reconstruction.
+ * `INSERT INTO resources_fts(resources_fts) VALUES('rebuild')` relit la table de contenu.
+ */
+function syncResourceSearchIndex(db, { created }) {
+  let indexed = 0;
+  try {
+    if (tableExists(db, 'resources_fts_docsize')) {
+      indexed = db.prepare('SELECT COUNT(*) AS n FROM resources_fts_docsize').get().n;
+    }
+  } catch {
+    indexed = -1;
+  }
+  const total = db.prepare('SELECT COUNT(*) AS n FROM resources').get().n;
+  if (created || indexed !== total) {
+    db.exec("INSERT INTO resources_fts(resources_fts) VALUES('rebuild');");
+  }
+}
+
 /** Crée les dossiers de données (data/ et data/uploads/). */
 export function ensureDataDirs() {
   fs.mkdirSync(UPLOADS_DIR, { recursive: true });
@@ -45,8 +71,13 @@ export function openDatabase(file = DB_PATH) {
       db.exec('PRAGMA journal_mode = WAL;');
       db.exec('PRAGMA synchronous = NORMAL;');
     }
+    // Ancienne base : compléter les colonnes de `resources` avant de créer les triggers FTS
+    // (un trigger UPDATE OF une colonne absente ferait échouer le schéma).
+    if (tableExists(db, 'resources')) applyMigrations(db);
+    const hadSearchIndex = tableExists(db, 'resources_fts');
     db.exec(SCHEMA_SQL);
     applyMigrations(db);
+    syncResourceSearchIndex(db, { created: !hadSearchIndex });
   } catch (error) {
     db.close();
     throw error;

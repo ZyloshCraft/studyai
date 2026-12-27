@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DB_PATH, UPLOADS_DIR } from '../config.js';
 import { openDatabase, transaction } from './index.js';
+import { checkSearchIndexIntegrity } from '../modules/search/search.service.js';
 
 const EXPECTED_TABLES = [
   'subjects',
@@ -91,6 +92,7 @@ function verifySchema() {
     db.prepare("INSERT INTO resource_chunks (resource_id, chunk_index, content, token_estimate) VALUES (?, 0, 'Contenu de test', 3)").run(
       resourceId,
     );
+    checkSearchIndexIntegrity(db);
 
     assert.throws(
       () =>
@@ -206,6 +208,7 @@ function verifySchema() {
     assert.equal(count(db, 'subjects'), 1, 'La suppression du chapitre ne doit pas toucher à la matière');
     assert.equal(count(db, 'settings'), 1, 'Les réglages ne dépendent pas des chapitres');
     assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
+    checkSearchIndexIntegrity(db);
   } finally {
     db.close();
   }
@@ -222,6 +225,7 @@ function verifySeededDatabase() {
     const integrity = db.prepare('PRAGMA integrity_check').get();
     assert.equal(Object.values(integrity)[0], 'ok', 'Intégrité SQLite compromise');
     assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), [], 'Clés étrangères incohérentes');
+    checkSearchIndexIntegrity(db);
 
     const stats = {
       subjects: count(db, 'subjects'),

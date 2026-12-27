@@ -340,6 +340,14 @@ html.dark {
     cursor: pointer;
   }
 
+  .search-mark {
+    border-radius: 2px;
+    padding: 0 0.125em;
+    background-color: color-mix(in srgb, var(--color-accent) 20%, transparent);
+    color: inherit;
+    font-weight: 600;
+  }
+
   .chip {
     display: inline-flex;
     align-items: center;
