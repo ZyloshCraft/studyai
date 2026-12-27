@@ -1,0 +1,12 @@
+[Unit]
+Description=StudyAI - sauvegarde quotidienne à 03h30
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+Persistent=true
+RandomizedDelaySec=60s
+AccuracySec=1min
+Unit=studyai-backup.service
+
+[Install]
+WantedBy=timers.target

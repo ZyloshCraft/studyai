@@ -1,0 +1,15 @@
+[Unit]
+Description=StudyAI - sauvegarde vers Google Drive (SQLite + uploads)
+Documentation=https://github.com/ZyloshCraft/studyai
+After=network-online.target studyai.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=valen
+Group=valen
+Environment=HOME=/home/valen
+ExecStart=/home/valen/studyai/bin/studyai-backup.sh
+TimeoutStartSec=900
+Nice=10
+IOSchedulingClass=idle
