@@ -14,6 +14,8 @@ const EXPECTED_TABLES = [
   'questions',
   'quiz_sessions',
   'quiz_session_questions',
+  'review_items',
+  'review_events',
   'exercises',
   'exercise_submissions',
   'chat_threads',
@@ -124,6 +126,38 @@ function verifySchema() {
        VALUES (?, ?, 0, '1', 1)`,
     ).run(sessionId, questionId);
 
+    const reviewItemId = db
+      .prepare(
+        `INSERT INTO review_items (question_id, chapter_id, source, due_day)
+         VALUES (?, ?, 'quiz_error', '2026-12-23')
+         RETURNING id`,
+      )
+      .get(questionId, chapterId).id;
+    assert.throws(
+      () => db.prepare('UPDATE review_items SET ease = 0.5 WHERE id = ?').run(reviewItemId),
+      /CHECK/,
+      'Une facilité de révision hors bornes doit être refusée',
+    );
+    assert.throws(
+      () => db.prepare("UPDATE review_items SET due_day = '23/12/2026' WHERE id = ?").run(reviewItemId),
+      /CHECK/,
+      'Une échéance de révision mal formée doit être refusée',
+    );
+    assert.throws(
+      () =>
+        db
+          .prepare(
+            `INSERT INTO review_items (question_id, chapter_id, due_day) VALUES (?, ?, '2026-12-23')`,
+          )
+          .run(questionId, chapterId),
+      /UNIQUE/,
+      'Une question ne doit avoir qu’une seule entrée de révision',
+    );
+    db.prepare(
+      `INSERT INTO review_events (item_id, question_id, chapter_id, correct, reviewed_day, interval_days)
+       VALUES (?, ?, ?, 1, '2026-12-23', 1)`,
+    ).run(reviewItemId, questionId, chapterId);
+
     const exerciseId = db
       .prepare(
         `INSERT INTO exercises (chapter_id, resource_id, title, statement, difficulty)
@@ -198,6 +232,8 @@ function verifySchema() {
       'questions',
       'quiz_sessions',
       'quiz_session_questions',
+      'review_items',
+      'review_events',
       'exercises',
       'exercise_submissions',
       'chat_threads',

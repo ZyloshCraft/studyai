@@ -110,6 +110,10 @@ export const api = {
   completeQuizSession: (sessionId) =>
     request(`/quiz-sessions/${sessionId}/complete`, { method: 'POST' }),
 
+  getReviewToday: () => request('/review/today'),
+  answerReviewItem: (itemId, payload) =>
+    request(`/review/items/${encodeURIComponent(itemId)}/answer`, { method: 'POST', body: payload }),
+
   listExercises: (chapterId) => request(`/chapters/${chapterId}/exercises`),
   createExercise: (chapterId, payload) =>
     request(`/chapters/${chapterId}/exercises`, { method: 'POST', body: payload }),

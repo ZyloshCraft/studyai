@@ -12,6 +12,7 @@ export function parseRoute(pathname) {
   if ((match = path.match(/^\/resources\/(\d+)$/))) return { name: 'resource', id: Number(match[1]) };
   if (path === '/settings') return { name: 'settings' };
   if (path === '/search') return { name: 'search' };
+  if (path === '/review') return { name: 'review' };
   return { name: 'not-found', path };
 }
 

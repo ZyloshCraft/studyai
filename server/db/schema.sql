@@ -141,6 +141,43 @@ CREATE TABLE IF NOT EXISTS quiz_session_questions (
 );
 
 -- ─────────────────────────────────────────────────────────────────────────────
+-- Révision guidée : répétition espacée des questions de quiz
+-- Une question ratée entre dans la file le jour même ; chaque bonne réponse
+-- repousse l'échéance (1, 3, 7 jours, puis intervalle × facilité).
+-- ─────────────────────────────────────────────────────────────────────────────
+
+CREATE TABLE IF NOT EXISTS review_items (
+  id               INTEGER PRIMARY KEY AUTOINCREMENT,
+  question_id      INTEGER NOT NULL UNIQUE REFERENCES questions(id) ON DELETE CASCADE,
+  chapter_id       INTEGER NOT NULL REFERENCES chapters(id) ON DELETE CASCADE,
+  -- 'quiz_error' : créée à la réponse fausse ; 'backfill' : erreur antérieure importée.
+  source           TEXT NOT NULL DEFAULT 'quiz_error' CHECK (source IN ('quiz_error', 'backfill')),
+  status           TEXT NOT NULL DEFAULT 'learning' CHECK (status IN ('learning', 'review', 'mastered')),
+  -- Facilité SM-2 simplifiée : +0,05 si juste, -0,2 si faux, bornée [1,3 ; 3,0].
+  ease             REAL NOT NULL DEFAULT 2.5 CHECK (ease >= 1.3 AND ease <= 3.0),
+  interval_days    INTEGER NOT NULL DEFAULT 0 CHECK (interval_days >= 0 AND interval_days <= 365),
+  repetitions      INTEGER NOT NULL DEFAULT 0 CHECK (repetitions >= 0),
+  lapses           INTEGER NOT NULL DEFAULT 0 CHECK (lapses >= 0),
+  -- Jour local (AAAA-MM-JJ) à partir duquel la question est due.
+  due_day          TEXT NOT NULL CHECK (due_day GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+  last_result      INTEGER CHECK (last_result IS NULL OR last_result IN (0, 1)),
+  last_reviewed_at TEXT,
+  created_at       TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  updated_at       TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+
+CREATE TABLE IF NOT EXISTS review_events (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  item_id       INTEGER REFERENCES review_items(id) ON DELETE SET NULL,
+  question_id   INTEGER NOT NULL REFERENCES questions(id) ON DELETE CASCADE,
+  chapter_id    INTEGER NOT NULL REFERENCES chapters(id) ON DELETE CASCADE,
+  correct       INTEGER NOT NULL CHECK (correct IN (0, 1)),
+  reviewed_day  TEXT NOT NULL CHECK (reviewed_day GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+  interval_days INTEGER NOT NULL DEFAULT 0 CHECK (interval_days >= 0),
+  created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+
+-- ─────────────────────────────────────────────────────────────────────────────
 -- Exercices d'application et corrections IA
 -- ─────────────────────────────────────────────────────────────────────────────
 
@@ -230,6 +267,10 @@ CREATE INDEX IF NOT EXISTS idx_questions_resource    ON questions (resource_id);
 CREATE INDEX IF NOT EXISTS idx_quiz_chapter          ON quiz_sessions (chapter_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_qsq_session           ON quiz_session_questions (session_id, position);
 CREATE INDEX IF NOT EXISTS idx_qsq_question          ON quiz_session_questions (question_id);
+CREATE INDEX IF NOT EXISTS idx_review_items_due      ON review_items (due_day, id);
+CREATE INDEX IF NOT EXISTS idx_review_items_chapter  ON review_items (chapter_id);
+CREATE INDEX IF NOT EXISTS idx_review_events_day     ON review_events (reviewed_day);
+CREATE INDEX IF NOT EXISTS idx_review_events_item    ON review_events (item_id);
 CREATE INDEX IF NOT EXISTS idx_exercises_chapter     ON exercises (chapter_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_exercises_resource    ON exercises (resource_id);
 CREATE INDEX IF NOT EXISTS idx_submissions_exercise  ON exercise_submissions (exercise_id, created_at);
@@ -276,6 +317,12 @@ CREATE TRIGGER IF NOT EXISTS trg_daily_activity_updated_at
 AFTER UPDATE ON daily_activity FOR EACH ROW WHEN NEW.updated_at = OLD.updated_at
 BEGIN
   UPDATE daily_activity SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE day = NEW.day;
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_review_items_updated_at
+AFTER UPDATE ON review_items FOR EACH ROW WHEN NEW.updated_at = OLD.updated_at
+BEGIN
+  UPDATE review_items SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = NEW.id;
 END;
 
 -- ─────────────────────────────────────────────────────────────────────────────

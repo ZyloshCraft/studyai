@@ -22,6 +22,7 @@ import { LibraryFallback, PageContainer } from '../components/Page.jsx';
 import { EmptyState } from '../components/States.jsx';
 import { ActionMenu } from '../components/ActionMenu.jsx';
 import { MarkdownView } from '../components/MarkdownView.jsx';
+import { ReviewPlanCard } from '../components/ReviewPlanCard.jsx';
 import { resourceTypeIcon } from '../components/ResourceTypeBadge.jsx';
 import { flattenLibrary, libraryStats } from '../lib/library.js';
 import { formatNumber, pluralize } from '../lib/format.js';
@@ -201,6 +202,8 @@ export function DashboardPage() {
         <Stat label="Ressources" value={stats.resources} className="sm:border-l sm:border-line sm:pl-6" />
         <Stat label="Extraits indexés" value={stats.chunks} className="sm:border-l sm:border-line sm:pl-6" />
       </section>
+
+      <ReviewPlanCard version={version} />
 
       <ReaderPreview selected={previewSource} version={version} />
 

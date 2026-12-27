@@ -9,6 +9,7 @@ Application web de révision auto-hébergée (Raspberry Pi) et installable en PW
 - **textes à trous & définitions** avec tolérance casse/accents/espaces et vérification sémantique optionnelle ;
 - **exercices d'application** notés sur 20 avec barème point par point, copie texte ou photo de brouillon, et exercice de remédiation ciblé sur vos erreurs ;
 - **tuteur contextuel** ancré dans le chapitre ou une ressource, en mode explication ou indice (socratique), avec conversion d'une réponse en question de quiz ;
+- **révision guidée** : les erreurs de quiz entrent automatiquement dans un plan du jour, reviennent à intervalles espacés (1, 3, 7 jours, puis × facilité) et les chapitres délaissés depuis plus de 7 jours sont signalés pour être relancés ;
 - **gamification sobre** : XP, niveaux, série de jours.
 
 L'interface et les contenus générés sont intégralement en français. La bibliothèque, les imports et la lecture fonctionnent sans aucun provider IA ; l'IA s'active dès qu'un provider est configuré.
@@ -160,6 +161,20 @@ Routes HTTP correspondantes (toutes renvoient la configuration IA publique, sans
 | --- | --- | --- |
 | `POST` | `/api/resources/:id/transcribe` | Relance la transcription IA de la photo (202 + ressource `pending` ; 409 `TRANSCRIPTION_IN_PROGRESS` si déjà en cours, 400 si la ressource n'est pas une image ou si l'identifiant est invalide, 404 ressource ou fichier d'origine introuvable, 422 `IMAGE_TOO_LARGE`, 503 `VISION_UNAVAILABLE`). |
 | `GET` | `/api/resources/:id` | Renvoie la ressource avec `transcriptionStatus`, `transcriptionError`, `transcriptionProvider`, `transcriptionModel`, `transcribedAt` et le Markdown transcrit dans `content`. |
+
+## Révision guidée (répétition espacée)
+
+Chaque erreur de quiz entre automatiquement dans une file de révision (`review_items`) dès qu'elle est commise : la question revient le jour même, puis à 1, 3 et 7 jours, avant que l'intervalle ne s'allonge (× facilité, plafonné à 180 jours). Une réussite fait gagner 10 XP (`review_correct`) et une facilité de +0,05 (max 3,0) ; une erreur fait perdre 0,2 de facilité (min 1,3), remet l'intervalle à 1 jour et la répétition à zéro. Une question dont l'intervalle atteint 30 jours est marquée maîtrisée. Au premier chargement du plan, les questions dont la dernière réponse de quiz était fausse sont reprises une fois (source `backfill`, idempotent ; les items déjà planifiés ne sont jamais écrasés).
+
+- **Plan du jour** : la page `/review` (carte « Plan du jour » sur le tableau de bord, lien dans la barre latérale et la palette `Ctrl+K`) affiche les questions dues aujourd'hui (12 maximum par série, erreurs de quiz d'abord puis échéance la plus ancienne), la progression du jour, les chapitres délaissés depuis plus de 7 jours (jamais pratiqués d'abord, 3 maximum, avec bouton « Lancer un quiz »), et lance une session de révision question par question (QCM, Vrai/Faux, texte à trous, définition, vérification sémantique optionnelle, `Ctrl+Entrée`).
+- **Confidentialité** : le plan n'expose jamais la bonne réponse, les réponses acceptées ni l'explication avant validation ; la correction, l'explication et la prochaine échéance ne sont renvoyées qu'après `POST /api/review/items/:id/answer`.
+- **Pratique** : une réponse de quiz, un exercice rendu, une révision guidée ou un message au tuteur comptent comme pratique d'un chapitre pour le calcul des chapitres délaissés.
+- **Données** : tables `review_items` et `review_events` (supprimées en cascade avec le chapitre ou la question ; `review_events` est conservée avec `item_id` NULL si l'item est supprimé).
+
+| Méthode | Route | Rôle |
+| --- | --- | --- |
+| `GET` | `/api/review/today` | Plan du jour : `{ today, items, neglectedChapters, summary }` ; `summary` = `dueCount`, `errorCount`, `reviewCount`, `reviewedToday`, `plannedToday`, `totalItems`, `nextDueDay`, `limit`, `shownCount`. |
+| `POST` | `/api/review/items/:id/answer` | Répond `{ answer, semanticCheck? }` ; renvoie `{ itemId, questionId, chapterId, correct, feedback, xpEarned, schedule, gamification, plan }`. 400 corps invalide, 404 item inconnu, 409 `REVIEW_NOT_DUE` si l'échéance n'est pas atteinte ; en cas d'échec IA sémantique (502) l'item reste intact. |
 
 ## Recherche plein texte
 

@@ -19,6 +19,8 @@ function useBreadcrumbs() {
       return [{ label: 'Paramètres IA' }];
     case 'search':
       return [{ label: 'Recherche' }];
+    case 'review':
+      return [{ label: 'Révision guidée' }];
     case 'subject': {
       const subject = findSubject(subjects, route.id);
       return [

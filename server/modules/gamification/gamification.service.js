@@ -7,6 +7,7 @@ export const XP = {
   quizCorrect: 10,
   quizComplete: 20,
   exerciseCorrected: 30,
+  reviewCorrect: 10,
 };
 
 /** Seuil d'XP cumulée pour atteindre le niveau `level` (N1 = 0, N2 = 100, N3 = 300…). */

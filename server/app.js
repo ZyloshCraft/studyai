@@ -13,6 +13,7 @@ import { resetStaleTranscriptionJobs } from './modules/resources/ai-transcribe.j
 import { createSettingsRouter } from './modules/settings/settings.routes.js';
 import { createGamificationRouter } from './modules/gamification/gamification.routes.js';
 import { createQuizRouter } from './modules/quiz/quiz.routes.js';
+import { createReviewRouter } from './modules/review/review.routes.js';
 import { createExercisesRouter } from './modules/exercises/exercises.routes.js';
 import { createChatRouter } from './modules/chat/chat.routes.js';
 import { createSearchRouter } from './modules/search/search.routes.js';
@@ -88,6 +89,7 @@ export function createApp({
   app.use('/api', createResourcesRouter(db, uploadsDir, { autoFormat }));
   app.use('/api', createGamificationRouter(db));
   app.use('/api', createQuizRouter(db));
+  app.use('/api', createReviewRouter(db));
   app.use('/api', createExercisesRouter(db, uploadsDir));
   app.use('/api', createChatRouter(db));
   app.use('/api/search', createSearchRouter(db));

@@ -6,6 +6,7 @@ import { ChapterPage } from './pages/ChapterPage.jsx';
 import { ResourcePage } from './pages/ResourcePage.jsx';
 import { SettingsPage } from './pages/SettingsPage.jsx';
 import { SearchPage } from './pages/SearchPage.jsx';
+import { ReviewPage } from './pages/ReviewPage.jsx';
 import { NotFoundPage } from './pages/NotFoundPage.jsx';
 
 export default function App() {
@@ -30,6 +31,9 @@ export default function App() {
       break;
     case 'search':
       page = <SearchPage />;
+      break;
+    case 'review':
+      page = <ReviewPage />;
       break;
     default:
       page = <NotFoundPage />;

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   BookOpen,
+  Brain,
   CornerDownLeft,
   FilePlus2,
   Folder,
@@ -123,6 +124,15 @@ export function CommandPalette() {
         keywords: 'accueil maison dashboard',
         icon: LayoutDashboard,
         run: () => navigate('/'),
+      },
+      {
+        id: 'action-review',
+        group: 'Navigation',
+        label: 'Révision guidée',
+        hint: 'Plan du jour : erreurs de quiz et répétition espacée',
+        keywords: 'revision reviser plan jour erreurs repeter espacer brain memo',
+        icon: Brain,
+        run: () => navigate('/review'),
       },
       {
         id: 'action-search',

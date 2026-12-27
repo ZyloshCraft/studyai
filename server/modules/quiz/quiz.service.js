@@ -4,6 +4,7 @@ import { transaction } from '../../db/index.js';
 import { generateJson } from '../ai/generate.js';
 import { XP, getGamificationSummary, grantXp } from '../gamification/gamification.service.js';
 import { assertChapter, buildContextExcerpt, generationInfo, resolveResources } from '../practice/context.js';
+import { recordQuizMistake } from '../review/review-schedule.js';
 import {
   QUIZ_DIFFICULTIES,
   QUIZ_FEEDBACK_MODES,
@@ -440,7 +441,7 @@ export function listQuizSessions(db, rawChapterId) {
     .map(mapSessionSummary);
 }
 
-function buildQuestionFeedback(question, { answered, userAnswerDisplay, isCorrect, semantic = false } = {}) {
+export function buildQuestionFeedback(question, { answered, userAnswerDisplay, isCorrect, semantic = false } = {}) {
   const isChoice = question.type === 'qcm' || question.type === 'true_false';
   const expected = isChoice
     ? (question.options?.[question.correctIndex] ?? null)
@@ -560,7 +561,7 @@ function parsePosition(rawPosition) {
   throw HttpError.badRequest('Position de question invalide.');
 }
 
-function parseAnswerValue(question, rawAnswer) {
+export function parseAnswerValue(question, rawAnswer) {
   if (question.type === 'qcm' || question.type === 'true_false') {
     const optionCount = Array.isArray(question.options) ? question.options.length : 0;
     let index = rawAnswer;
@@ -583,7 +584,7 @@ function parseAnswerValue(question, rawAnswer) {
   return { stored: answer, display: answer, index: null };
 }
 
-async function checkSemanticEquivalence(db, { question, userAnswer }) {
+export async function checkSemanticEquivalence(db, { question, userAnswer }) {
   const messages = [
     {
       role: 'system',
@@ -686,6 +687,11 @@ export async function answerQuizQuestion(db, rawSessionId, rawPosition, rawBody)
       .run(parsed.stored, correct ? 1 : 0, row.sq_id);
     if (Number(guard.changes) === 0) {
       throw HttpError.conflict('ALREADY_ANSWERED', 'Cette question a déjà été répondue.');
+    }
+
+    if (!correct) {
+      // Une erreur de quiz entre immédiatement dans le plan de révision guidée.
+      recordQuizMistake(db, { questionId: row.id, chapterId: row.chapter_id });
     }
 
     let xpEarned = 0;
