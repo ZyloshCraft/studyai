@@ -386,7 +386,7 @@ export function ExercisesTab({ chapterId, resources, presetResourceIds, active =
                         aria-pressed={isActive}
                         onClick={() => setDifficulty(option.value)}
                         disabled={creating}
-                        className={`h-8 rounded-lg border px-3 text-xs font-medium transition-colors ${
+                        className={`h-11 rounded-lg border px-3 text-sm font-medium transition-colors sm:h-8 sm:text-xs ${
                           isActive
                             ? 'border-accent bg-accent/[0.12] text-accent'
                             : 'border-line bg-canvas/40 text-muted hover:border-line-strong hover:text-fg'
@@ -412,7 +412,7 @@ export function ExercisesTab({ chapterId, resources, presetResourceIds, active =
               <div className="flex flex-wrap items-center gap-3">
                 <button
                   type="button"
-                  className="btn btn-primary"
+                  className="btn btn-primary w-full sm:w-auto"
                   onClick={generate}
                   disabled={creating}
                   aria-busy={creating}
@@ -481,7 +481,7 @@ export function ExercisesTab({ chapterId, resources, presetResourceIds, active =
                         type="button"
                         onClick={() => openExercise(item.id)}
                         disabled={openingId !== null}
-                        className="flex w-full items-center justify-between gap-3 rounded-lg border border-line bg-canvas/40 px-3 py-2 text-left transition-colors hover:border-accent/60 disabled:opacity-60"
+                        className="flex min-h-12 w-full items-center justify-between gap-3 rounded-lg border border-line bg-canvas/40 px-3 py-3 text-left transition-colors hover:border-accent/60 disabled:opacity-60"
                       >
                         <span className="min-w-0">
                           <span className="flex flex-wrap items-center gap-1.5">
@@ -609,7 +609,7 @@ export function ExercisesTab({ chapterId, resources, presetResourceIds, active =
               </div>
 
               <details className="mt-3 rounded-lg border border-line bg-canvas/40">
-                <summary className="cursor-pointer px-3 py-2 text-xs font-medium text-muted transition-colors hover:text-accent">
+                <summary className="flex min-h-11 cursor-pointer items-center px-3 py-2 text-xs font-medium text-muted transition-colors hover:text-accent">
                   Votre copie envoyée
                 </summary>
                 <div className="border-t border-line p-3">
@@ -791,19 +791,18 @@ export function ExercisesTab({ chapterId, resources, presetResourceIds, active =
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  className="btn btn-primary"
+                  className="btn btn-primary w-full sm:w-auto"
                   onClick={generateSimilar}
                   disabled={generatingSimilar || correcting}
                   aria-busy={generatingSimilar}
+                  title="Génère un exercice inédit de même difficulté ciblé sur les erreurs ci-dessus"
                 >
                   {generatingSimilar ? (
                     <Loader2 size={16} className="animate-spin" aria-hidden="true" />
                   ) : (
                     <Repeat size={16} aria-hidden="true" />
                   )}
-                  {generatingSimilar
-                    ? 'Génération de l’exercice ciblé…'
-                    : 'Générer un exercice similaire pour corriger l’erreur'}
+                  {generatingSimilar ? 'Génération de l’exercice ciblé…' : 'Générer un exercice ciblé'}
                 </button>
                 {focusText.trim() === '' ? (
                   <span className="text-xs text-dim">
@@ -952,10 +951,10 @@ export function ExercisesTab({ chapterId, resources, presetResourceIds, active =
 
           <InlineError className="mt-3">{actionError}</InlineError>
 
-          <div className="mt-3 flex flex-wrap items-center gap-2">
+          <div className="sticky bottom-0 z-10 -mx-4 -mb-4 mt-3 flex flex-col gap-2 rounded-b-xl border-t border-line bg-canvas/95 px-4 py-3 backdrop-blur sm:static sm:mx-0 sm:mb-0 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2 sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
             <button
               type="button"
-              className="btn btn-primary"
+              className="btn btn-primary w-full sm:w-auto"
               onClick={submitAnswer}
               disabled={busy || (!answerText.trim() && !imageFile)}
               aria-busy={correcting}
@@ -967,7 +966,7 @@ export function ExercisesTab({ chapterId, resources, presetResourceIds, active =
               )}
               {correcting ? 'Correction en cours…' : latest ? 'Corriger cette nouvelle copie' : 'Corriger ma copie'}
             </button>
-            <span className="text-xs text-dim">Ctrl + Entrée pour valider</span>
+            <span className="hidden text-xs text-dim sm:inline">Ctrl + Entrée pour valider</span>
           </div>
           {correcting ? (
             <p className="mt-2 text-xs text-muted" role="status">

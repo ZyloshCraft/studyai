@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, Search, SearchX, X } from 'lucide-react';
+import { ArrowRight, Lightbulb, Search, SearchX, X } from 'lucide-react';
 import { Link, useRouter } from '../lib/router.jsx';
 import { api } from '../lib/api.js';
+import { useLibrary } from '../context/LibraryContext.jsx';
 import { PageContainer } from '../components/Page.jsx';
 import { EmptyState, ErrorState, LoadingState } from '../components/States.jsx';
 import { HighlightedText } from '../components/HighlightedText.jsx';
@@ -10,6 +11,56 @@ import { pluralize } from '../lib/format.js';
 
 const MIN_QUERY_LENGTH = 2;
 const RESULT_LIMIT = 30;
+
+const TITLE_STOP_WORDS = new Set([
+  'cours',
+  'lecon',
+  'leçon',
+  'fiche',
+  'fiches',
+  'exercice',
+  'exercices',
+  'chapitre',
+  'chapitres',
+  'partie',
+  'sujet',
+  'document',
+  'texte',
+  'page',
+  'avec',
+  'pour',
+  'dans',
+  'les',
+  'des',
+  'une',
+  'sur',
+]);
+
+/** Mots-clés tirés des titres de la bibliothèque, pour proposer des recherches utiles. */
+function buildSuggestions(subjects) {
+  const words = [];
+  const seen = new Set();
+  for (const subject of subjects ?? []) {
+    for (const chapter of subject.chapters ?? []) {
+      for (const resource of chapter.resources ?? []) {
+        const cleaned = String(resource.title ?? '')
+          .replace(/\.(pdf|md|markdown|txt|docx?|png|jpe?g|webp)$/i, '')
+          .replace(/^\s*(?:ch(?:apitre)?\.?\s*\d+|\d+)/i, ' ');
+        for (const raw of cleaned.split(/[^A-Za-zÀ-ÿ0-9]+/)) {
+          const word = raw.trim();
+          const key = word.toLowerCase();
+          if (word.length < 4 || TITLE_STOP_WORDS.has(key) || seen.has(key)) continue;
+          // Ignore les mots collés type « InequationsM » pour ne proposer que des mots nets.
+          if (/[a-zà-ÿ][A-ZÀ-Þ]/.test(word)) continue;
+          seen.add(key);
+          words.push(word);
+          if (words.length >= 4) return words;
+        }
+      }
+    }
+  }
+  return words;
+}
 
 function searchPath(query) {
   const trimmed = String(query ?? '').trim();
@@ -57,6 +108,8 @@ function SearchResultItem({ item }) {
 
 export function SearchPage() {
   const { search, navigate } = useRouter();
+  const { subjects } = useLibrary();
+  const suggestions = useMemo(() => buildSuggestions(subjects), [subjects]);
   const urlQuery = useMemo(() => new URLSearchParams(search).get('q') ?? '', [search]);
   const [input, setInput] = useState(urlQuery);
   const [state, setState] = useState({ status: 'idle', query: '', data: null, error: null });
@@ -117,6 +170,11 @@ export function SearchPage() {
     if (urlQuery.trim()) navigate('/search', { replace: true });
   };
 
+  const pickSuggestion = (word) => {
+    setInput(word);
+    navigate(searchPath(word), { replace: true });
+  };
+
   const results = state.data?.results ?? [];
   const showLoading = state.status === 'loading' && !state.data;
 
@@ -127,17 +185,15 @@ export function SearchPage() {
           <Search size={16} aria-hidden="true" />
           Recherche
         </p>
-        <h1 className="mt-1.5 font-display text-3xl leading-tight font-medium text-fg sm:text-4xl">
+        <h1 className="mt-1 font-display text-2xl leading-tight font-medium text-fg sm:text-4xl">
           Rechercher dans les cours
         </h1>
-        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
-          Retrouvez un passage dans les titres et le contenu de vos ressources. Les accents et majuscules sont
-          ignorés, les débuts de mots sont acceptés, et plusieurs mots ne gardent que les ressources qui les
-          contiennent tous.
+        <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-muted">
+          Un mot, un début de mot ou plusieurs mots : la recherche couvre vos cours et leurs fiches.
         </p>
       </header>
 
-      <form role="search" onSubmit={submit} className="mt-6">
+      <form role="search" onSubmit={submit} className="mt-4 sm:mt-6">
         <label htmlFor="search-page-input" className="sr-only">
           Rechercher dans les cours
         </label>
@@ -164,24 +220,24 @@ export function SearchPage() {
                 clear();
               }
             }}
-            placeholder="Un mot, un début de mot, plusieurs mots…"
-            className="field h-11 pr-11 pl-10 text-base [&::-webkit-search-cancel-button]:hidden"
+            placeholder="Un mot, un début de mot…"
+            className="field h-12 pr-12 pl-10 text-base [&::-webkit-search-cancel-button]:hidden"
           />
           {input ? (
             <button
               type="button"
               onClick={clear}
-              className="absolute top-1/2 right-2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-dim transition-colors hover:bg-surface hover:text-fg"
+              className="absolute top-1/2 right-1 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg text-dim transition-colors hover:bg-surface hover:text-fg"
               aria-label="Effacer la recherche"
               title="Effacer"
             >
-              <X size={16} aria-hidden="true" />
+              <X size={18} aria-hidden="true" />
             </button>
           ) : null}
         </div>
       </form>
 
-      <div className="mt-6" aria-live="polite">
+      <div className="mt-5 sm:mt-6" aria-live="polite">
         {tooShort ? (
           <p className="text-sm text-muted">
             Saisissez au moins {MIN_QUERY_LENGTH} caractères pour lancer la recherche.
@@ -189,16 +245,31 @@ export function SearchPage() {
         ) : null}
 
         {!trimmedUrlQuery ? (
-          <div className="panel px-5 py-6">
+          <div className="panel px-4 py-5 sm:px-5 sm:py-6">
             <p className="text-sm leading-relaxed text-muted">
-              Tapez un mot-clé pour explorer toute la bibliothèque. La recherche couvre à la fois le texte brut des
-              ressources et leur version mise en forme par l&apos;IA.
+              Tapez un mot-clé pour explorer la bibliothèque. Les accents et majuscules sont ignorés, et « début de
+              mot » suffit : par exemple « équa » trouve « équation ».
             </p>
-            <ul className="mt-3 space-y-1.5 text-sm text-muted">
-              <li>« ecosystème » trouve « écosystèmes » et « écosystème ».</li>
-              <li>« photosyn » trouve « photosynthèse » (recherche par début de mot).</li>
-              <li>« équation discriminant » exige les deux mots dans la même ressource.</li>
-            </ul>
+            {suggestions.length > 0 ? (
+              <div className="mt-4">
+                <p className="flex items-center gap-1.5 text-xs font-medium text-muted">
+                  <Lightbulb size={16} className="text-accent" aria-hidden="true" />
+                  Essayez une recherche
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {suggestions.map((word) => (
+                    <button
+                      key={word}
+                      type="button"
+                      onClick={() => pickSuggestion(word)}
+                      className="inline-flex min-h-11 items-center rounded-full border border-line bg-canvas px-4 text-sm font-medium text-fg transition-colors hover:border-accent hover:text-accent active:scale-[0.98]"
+                    >
+                      {word}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
           </div>
         ) : null}
 
@@ -216,7 +287,7 @@ export function SearchPage() {
           <>
             <p className="mb-3 text-xs text-muted">
               {pluralize(state.data.count, 'résultat')} pour «&nbsp;{trimmedUrlQuery}&nbsp;»
-              {state.data.count >= RESULT_LIMIT ? ' (limite atteinte : affine ta recherche)' : ''}
+              {state.data.count >= RESULT_LIMIT ? ' (limite atteinte : affinez votre recherche)' : ''}
             </p>
             {results.length === 0 ? (
               <EmptyState

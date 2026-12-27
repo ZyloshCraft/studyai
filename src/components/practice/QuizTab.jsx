@@ -466,7 +466,7 @@ export function QuizTab({ chapterId, resources, presetResourceIds, allowedKinds,
                         aria-pressed={active}
                         onClick={() => setKind(value)}
                         disabled={creating}
-                        className={`rounded-lg border px-3 py-2 text-left transition-colors disabled:opacity-60 ${
+                        className={`min-h-12 rounded-lg border px-3.5 py-3 text-left transition-colors disabled:opacity-60 ${
                           active
                             ? 'border-accent bg-accent/[0.08]'
                             : 'border-line bg-canvas/40 hover:border-line-strong'
@@ -507,7 +507,7 @@ export function QuizTab({ chapterId, resources, presetResourceIds, allowedKinds,
                           aria-pressed={active}
                           onClick={() => setQuestionCount(count)}
                           disabled={creating}
-                          className={`h-8 min-w-11 rounded-lg border px-3 text-xs font-medium tabular-nums transition-colors ${
+                          className={`h-11 min-w-11 rounded-lg border px-3 text-sm font-medium tabular-nums transition-colors sm:h-8 sm:text-xs ${
                             active
                               ? 'border-accent-solid bg-accent-solid text-on-accent'
                               : 'border-line bg-canvas/40 text-muted hover:border-line-strong hover:text-fg'
@@ -532,7 +532,7 @@ export function QuizTab({ chapterId, resources, presetResourceIds, allowedKinds,
                           aria-pressed={active}
                           onClick={() => setDifficulty(option.value)}
                           disabled={creating}
-                          className={`h-8 rounded-lg border px-3 text-xs font-medium transition-colors ${
+                          className={`h-11 rounded-lg border px-3 text-sm font-medium transition-colors sm:h-8 sm:text-xs ${
                             active
                               ? 'border-accent bg-accent/[0.12] text-accent'
                               : 'border-line bg-canvas/40 text-muted hover:border-line-strong hover:text-fg'
@@ -558,7 +558,7 @@ export function QuizTab({ chapterId, resources, presetResourceIds, allowedKinds,
                         aria-pressed={active}
                         onClick={() => setFeedbackMode(option.value)}
                         disabled={creating}
-                        className={`rounded-lg border px-3 py-2 text-left transition-colors disabled:opacity-60 ${
+                        className={`min-h-12 rounded-lg border px-3.5 py-3 text-left transition-colors disabled:opacity-60 ${
                           active
                             ? 'border-accent bg-accent/[0.08]'
                             : 'border-line bg-canvas/40 hover:border-line-strong'
@@ -589,7 +589,7 @@ export function QuizTab({ chapterId, resources, presetResourceIds, allowedKinds,
               <div className="flex flex-wrap items-center gap-3">
                 <button
                   type="button"
-                  className="btn btn-primary"
+                  className="btn btn-primary w-full sm:w-auto"
                   onClick={generate}
                   disabled={creating}
                   aria-busy={creating}
@@ -661,7 +661,7 @@ export function QuizTab({ chapterId, resources, presetResourceIds, allowedKinds,
                           type="button"
                           onClick={() => openSession(item.id)}
                           disabled={openingId !== null}
-                          className="flex w-full items-center justify-between gap-3 rounded-lg border border-line bg-canvas/40 px-3 py-2 text-left transition-colors hover:border-accent/60 disabled:opacity-60"
+                          className="flex min-h-12 w-full items-center justify-between gap-3 rounded-lg border border-line bg-canvas/40 px-3 py-3 text-left transition-colors hover:border-accent/60 disabled:opacity-60"
                         >
                           <span className="min-w-0">
                             <span className="flex flex-wrap items-center gap-1.5">
@@ -786,7 +786,7 @@ export function QuizTab({ chapterId, resources, presetResourceIds, allowedKinds,
             </dl>
 
             <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-3">
-              <button type="button" className="btn btn-primary" onClick={leaveSession}>
+              <button type="button" className="btn btn-primary w-full sm:w-auto" onClick={leaveSession}>
                 <RotateCcw size={16} aria-hidden="true" />
                 Nouvelle série
               </button>
@@ -821,7 +821,7 @@ export function QuizTab({ chapterId, resources, presetResourceIds, allowedKinds,
                       type="button"
                       aria-pressed={active}
                       onClick={() => setFilter(value)}
-                      className={`h-7 rounded-md px-2.5 text-xs font-medium transition-colors ${
+                      className={`h-11 rounded-md px-3 text-sm font-medium transition-colors sm:h-7 sm:px-2.5 sm:text-xs ${
                         active ? 'bg-accent-solid text-on-accent' : 'text-muted hover:text-fg'
                       }`}
                     >
@@ -973,7 +973,7 @@ export function QuizTab({ chapterId, resources, presetResourceIds, allowedKinds,
                         setSelected(index);
                         setActionError(null);
                       }}
-                      className={`flex w-full items-start gap-2.5 rounded-lg border px-3 py-2 text-left text-dense leading-relaxed transition-colors disabled:cursor-default ${cls}`}
+                      className={`flex min-h-12 w-full items-start gap-3 rounded-lg border px-4 py-3 text-left text-sm leading-relaxed transition-colors disabled:cursor-default ${cls}`}
                     >
                       <span
                         className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border text-xs font-medium tabular-nums ${
@@ -1021,13 +1021,21 @@ export function QuizTab({ chapterId, resources, presetResourceIds, allowedKinds,
                       : 'Le mot ou l’expression manquante…'
                   }
                   autoComplete="off"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  enterKeyHint="done"
                   spellCheck="false"
+                  onKeyDown={(event) => {
+                    if (event.key !== 'Enter' || event.nativeEvent?.isComposing) return;
+                    event.preventDefault();
+                    if (!answering && !finishing && !answered) submitAnswer();
+                  }}
                 />
                 <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
-                  <label className="inline-flex items-center gap-1.5 text-xs text-muted">
+                  <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-xs text-muted sm:min-h-0">
                     <input
                       type="checkbox"
-                      className="h-4 w-4 accent-[var(--color-accent)]"
+                      className="h-5 w-5 accent-[var(--color-accent)] sm:h-4 sm:w-4"
                       checked={semantic}
                       onChange={(event) => setSemantic(event.target.checked)}
                       disabled={answering}
@@ -1042,7 +1050,7 @@ export function QuizTab({ chapterId, resources, presetResourceIds, allowedKinds,
             ) : null}
 
             {revealed && current.feedback?.revealed ? (
-              <div className="mt-4 rounded-lg border border-line bg-surface/60 p-3.5">
+              <div className="anim-rise mt-4 rounded-lg border border-line bg-surface/60 p-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p
                     className={`text-xs font-medium ${
@@ -1101,11 +1109,11 @@ export function QuizTab({ chapterId, resources, presetResourceIds, allowedKinds,
 
             <InlineError className="mt-3">{actionError}</InlineError>
 
-            <div className="mt-4 flex flex-wrap items-center gap-2">
+            <div className="sticky bottom-0 z-10 -mx-4 -mb-4 mt-4 flex flex-col gap-2 rounded-b-xl border-t border-line bg-canvas/95 px-4 py-3 backdrop-blur sm:static sm:mx-0 sm:mb-0 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2 sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
               {revealed ? (
                 <button
                   type="button"
-                  className="btn btn-primary"
+                  className="btn btn-primary w-full sm:w-auto"
                   onClick={goNext}
                   disabled={answering || finishing}
                 >
@@ -1115,7 +1123,7 @@ export function QuizTab({ chapterId, resources, presetResourceIds, allowedKinds,
               ) : answered ? null : (
                 <button
                   type="button"
-                  className="btn btn-primary"
+                  className="btn btn-primary w-full sm:w-auto"
                   onClick={submitAnswer}
                   disabled={
                     answering ||
@@ -1131,7 +1139,7 @@ export function QuizTab({ chapterId, resources, presetResourceIds, allowedKinds,
                   {answering ? 'Vérification…' : 'Valider'}
                 </button>
               )}
-              <span className="text-xs text-dim">Ctrl + Entrée pour valider</span>
+              <span className="hidden text-xs text-dim sm:inline">Ctrl + Entrée pour valider</span>
             </div>
           </div>
         </section>
@@ -1144,7 +1152,7 @@ export function QuizTab({ chapterId, resources, presetResourceIds, allowedKinds,
             </p>
             <button
               type="button"
-              className="btn btn-sm"
+              className="btn btn-sm w-full sm:w-auto"
               onClick={finishSession}
               disabled={finishing || answering}
             >

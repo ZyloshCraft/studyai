@@ -154,10 +154,14 @@ function PracticeDrawer({ practice }) {
         aria-labelledby={titleId}
         tabIndex={-1}
         data-practice-panel=""
-        className="anim-slide-in-right flex h-full w-[min(44rem,100vw)] flex-col border-l border-line-strong bg-panel shadow-2xl outline-none"
+        className="practice-drawer relative flex h-[100dvh] w-full flex-col overflow-hidden border-t border-line-strong bg-panel shadow-2xl outline-none lg:h-full lg:w-[min(44rem,100vw)] lg:border-t-0 lg:border-l"
       >
-        <header className="shrink-0 border-b border-line">
-          <div className="px-4 pt-3.5 sm:px-5">
+        <div
+          className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-line-strong lg:hidden"
+          aria-hidden="true"
+        />
+        <header className="topbar-safe shrink-0 border-b border-line">
+          <div className="px-4 pt-2.5 sm:px-5 lg:pt-3.5">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="kicker">
@@ -195,7 +199,7 @@ function PracticeDrawer({ practice }) {
             <div
               role="tablist"
               aria-label="Activités d’entraînement"
-              className="mt-3 flex gap-0.5 overflow-x-auto"
+              className="-mb-px mt-2 flex gap-0.5 overflow-x-auto lg:mt-3"
             >
               {PRACTICE_TABS.map((tab) => {
                 const Icon = TAB_ICONS[tab.id] ?? ListChecks;
@@ -210,7 +214,7 @@ function PracticeDrawer({ practice }) {
                     aria-controls={`practice-tabpanel-${tab.id}`}
                     title={tab.label}
                     onClick={() => ui.setPracticeTab(tab.id)}
-                    className={`inline-flex h-9 shrink-0 items-center gap-1.5 border-b-2 px-3 text-dense font-medium whitespace-nowrap transition-colors ${
+                    className={`inline-flex h-11 shrink-0 items-center gap-1.5 border-b-2 px-3 text-sm font-medium whitespace-nowrap transition-colors lg:h-9 lg:text-dense ${
                       isActive
                         ? 'border-accent text-accent'
                         : 'border-transparent text-muted hover:border-line-strong hover:text-fg'

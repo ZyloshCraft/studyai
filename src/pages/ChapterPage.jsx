@@ -66,32 +66,33 @@ export function ChapterPage() {
 
   return (
     <PageContainer>
-      <header className="mb-6">
+      <header className="mb-5 sm:mb-6">
         <Link
           to={`/subjects/${subject.id}`}
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-muted transition-colors hover:text-accent"
+          className="-mt-2 inline-flex min-h-11 items-center gap-1.5 text-xs font-medium text-muted transition-colors hover:text-accent sm:mt-0 sm:min-h-0"
         >
           <ArrowLeft size={16} aria-hidden="true" />
-          {subject.name}
+          <span className="truncate">{subject.name}</span>
         </Link>
-        <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
+        <div className="flex flex-wrap items-end justify-between gap-3 sm:mt-2 sm:gap-4">
           <div className="min-w-0">
-            <h1 className="font-display text-3xl leading-tight font-medium break-words text-fg sm:text-4xl">
+            <h1 className="font-display text-2xl leading-tight font-medium break-words text-fg sm:text-4xl">
               {chapter.title}
             </h1>
-            <p className="mt-1.5 text-dense text-muted">
+            <p className="mt-1 text-dense text-muted sm:mt-1.5">
               {pluralize(resources.length, 'ressource')} · {pluralize(chunkTotal, 'extrait')} indexé
               {chunkTotal > 1 ? 's' : ''}
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex w-full items-center gap-2 sm:w-auto">
             <button
               type="button"
-              className="btn btn-primary"
+              className="btn btn-primary flex-1 sm:flex-none"
               onClick={() => ui.openImportModal({ chapterId: chapter.id })}
             >
               <Upload size={16} aria-hidden="true" />
-              Importer une ressource
+              <span className="sm:hidden">Importer</span>
+              <span className="hidden sm:inline">Importer une ressource</span>
             </button>
             <ActionMenu
               label={`Actions pour ${chapter.title}`}
@@ -116,26 +117,31 @@ export function ChapterPage() {
       {resources.length > 0 ? (
         <section
           aria-labelledby="chapter-practice-heading"
-          className="panel mb-6 flex flex-wrap items-center gap-2 px-4 py-3"
+          className="panel mb-5 px-4 py-4 sm:mb-6 sm:flex sm:flex-wrap sm:items-center sm:gap-2 sm:py-3"
         >
-          <h2 id="chapter-practice-heading" className="mr-auto font-display text-xl leading-snug font-medium text-fg">
+          <h2
+            id="chapter-practice-heading"
+            className="font-display text-xl leading-snug font-medium text-fg sm:mr-auto"
+          >
             Entraînement
           </h2>
-          {PRACTICE_TABS.map((tab) => {
-            const Icon = PRACTICE_TAB_ICONS[tab.id] ?? ListChecks;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => ui.openPractice({ chapterId: chapter.id, tab: tab.id })}
-                title={tab.description}
-                className="btn btn-sm"
-              >
-                <Icon size={16} className="text-accent" aria-hidden="true" />
-                {tab.panelLabel}
-              </button>
-            );
-          })}
+          <div className="mt-3 grid grid-cols-2 gap-2 sm:mt-0 sm:flex sm:flex-wrap sm:items-center">
+            {PRACTICE_TABS.map((tab) => {
+              const Icon = PRACTICE_TAB_ICONS[tab.id] ?? ListChecks;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => ui.openPractice({ chapterId: chapter.id, tab: tab.id })}
+                  title={tab.description}
+                  className="btn btn-sm w-full sm:w-auto"
+                >
+                  <Icon size={16} className="text-accent" aria-hidden="true" />
+                  {tab.panelLabel}
+                </button>
+              );
+            })}
+          </div>
         </section>
       ) : null}
 

@@ -1,8 +1,15 @@
 /* StudyAI — service worker minimal pour l'installation PWA Android.
    Stratégie : réseau d'abord pour les navigations (repli sur la coquille en cache),
    cache d'abord pour les assets hachés de /assets/, jamais de cache pour /api/. */
-const CACHE = 'studyai-shell-v1';
-const SHELL = ['/', '/manifest.webmanifest', '/favicon.svg', '/icons/icon-192.png', '/icons/icon-512.png'];
+const CACHE = 'studyai-shell-v2';
+const SHELL = [
+  '/',
+  '/manifest.webmanifest',
+  '/favicon.svg',
+  '/icons/icon-192.png',
+  '/icons/icon-512.png',
+  '/icons/icon-maskable-512.png',
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

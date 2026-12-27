@@ -4,8 +4,8 @@ import { useLibrary } from '../context/LibraryContext.jsx';
 /** Conteneur défilant standard des pages (le lecteur de ressource gère sa propre mise en page). */
 export function PageContainer({ children, className = '', innerClassName = 'max-w-6xl' }) {
   return (
-    <div className={`h-full overflow-y-auto ${className}`}>
-      <div className={`mx-auto w-full ${innerClassName} px-4 py-6 sm:px-6 sm:py-8`}>{children}</div>
+    <div className={`h-full overflow-x-hidden overflow-y-auto ${className}`}>
+      <div className={`mx-auto w-full min-w-0 ${innerClassName} px-4 pt-4 pb-8 sm:px-6 sm:py-8`}>{children}</div>
     </div>
   );
 }

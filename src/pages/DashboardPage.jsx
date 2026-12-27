@@ -40,17 +40,6 @@ function excerpt(text, max = PREVIEW_CHARS) {
   return `${cut.trimEnd()}…`;
 }
 
-function Stat({ label, value, className = '' }) {
-  return (
-    <div className={className}>
-      <p className="text-xs font-medium text-muted">{label}</p>
-      <p className="mt-1.5 font-display text-3xl leading-none font-medium text-fg tabular-nums">
-        {formatNumber(value)}
-      </p>
-    </div>
-  );
-}
-
 function ReaderPreview({ selected, version }) {
   const [preview, setPreview] = useState(null);
 
@@ -86,7 +75,7 @@ function ReaderPreview({ selected, version }) {
   const source = excerpt(resource.content);
 
   return (
-    <section aria-label="Aperçu du lecteur" className="panel mt-7 overflow-hidden">
+    <section aria-label="Aperçu du lecteur" className="panel mt-8 hidden overflow-hidden lg:block">
       <div className="flex flex-wrap items-end justify-between gap-3 px-5 pt-5 pb-4">
         <div className="min-w-0">
           <p className="kicker">
@@ -172,40 +161,55 @@ export function DashboardPage() {
 
   return (
     <PageContainer innerClassName="max-w-7xl">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className="font-display text-3xl leading-tight font-medium text-fg sm:text-4xl">
-            Tableau de bord
-          </h1>
-          <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-muted">
-            Vos cours, exercices et fiches, lus côte à côte avec leur source et révisés avec un tuteur IA local.
-          </p>
+      <header>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="font-display text-2xl leading-tight font-medium text-fg sm:text-4xl">
+              Tableau de bord
+            </h1>
+            <p className="mt-1 text-sm leading-relaxed text-muted">
+              Vos cours et fiches, prêts à réviser.
+            </p>
+          </div>
+          <div className="flex w-full gap-2 sm:w-auto">
+            <button
+              type="button"
+              className="btn btn-primary flex-1 sm:flex-none"
+              onClick={() => ui.openImportModal()}
+            >
+              <Upload size={16} aria-hidden="true" />
+              Importer
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost flex-1 sm:flex-none"
+              onClick={() => ui.openSubjectModal()}
+            >
+              <FolderPlus size={16} aria-hidden="true" />
+              Nouvelle matière
+            </button>
+          </div>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className="btn btn-primary" onClick={() => ui.openImportModal()}>
-            <Upload size={16} aria-hidden="true" />
-            Importer
-          </button>
-          <button type="button" className="btn btn-ghost" onClick={() => ui.openSubjectModal()}>
-            <FolderPlus size={16} aria-hidden="true" />
-            Nouvelle matière
-          </button>
-        </div>
+
+        <p aria-label="Statistiques de la bibliothèque" className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-dim">
+          <span>
+            <span className="font-medium text-fg tabular-nums">{formatNumber(stats.subjects)}</span>{' '}
+            {stats.subjects > 1 ? 'matières' : 'matière'}
+          </span>
+          <span aria-hidden="true">·</span>
+          <span>
+            <span className="font-medium text-fg tabular-nums">{formatNumber(stats.chapters)}</span>{' '}
+            {stats.chapters > 1 ? 'chapitres' : 'chapitre'}
+          </span>
+          <span aria-hidden="true">·</span>
+          <span>
+            <span className="font-medium text-fg tabular-nums">{formatNumber(stats.resources)}</span>{' '}
+            {stats.resources > 1 ? 'ressources' : 'ressource'}
+          </span>
+        </p>
       </header>
 
-      <section
-        aria-label="Statistiques"
-        className="mt-6 grid grid-cols-2 gap-y-5 border-y border-line py-5 sm:grid-cols-4"
-      >
-        <Stat label="Matières" value={stats.subjects} />
-        <Stat label="Chapitres" value={stats.chapters} className="sm:border-l sm:border-line sm:pl-6" />
-        <Stat label="Ressources" value={stats.resources} className="sm:border-l sm:border-line sm:pl-6" />
-        <Stat label="Extraits indexés" value={stats.chunks} className="sm:border-l sm:border-line sm:pl-6" />
-      </section>
-
       <ReviewPlanCard version={version} />
-
-      <ReaderPreview selected={previewSource} version={version} />
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_19rem]">
         <section aria-label="Matières">
@@ -215,7 +219,7 @@ export function DashboardPage() {
             <EmptyState
               icon={Library}
               title="Commencez par une matière"
-              description="Créez une matière, ajoutez-y des chapitres, puis importez cours, exercices ou fiches."
+              description="Créez une matière, ajoutez un chapitre, puis importez un cours, un exercice ou une fiche."
             >
               <button type="button" className="btn btn-primary" onClick={() => ui.openSubjectModal()}>
                 <FolderPlus size={16} aria-hidden="true" />
@@ -236,7 +240,7 @@ export function DashboardPage() {
                       <div className="min-w-0 flex-1">
                         <Link
                           to={`/subjects/${subject.id}`}
-                          className="block truncate font-display text-lg leading-snug font-medium text-fg transition-colors hover:text-accent"
+                          className="block truncate py-0.5 font-display text-lg leading-snug font-medium text-fg transition-colors hover:text-accent"
                           title={subject.name}
                         >
                           {subject.name}
@@ -292,7 +296,7 @@ export function DashboardPage() {
                           <li key={chapter.id}>
                             <Link
                               to={`/chapters/${chapter.id}`}
-                              className="flex items-center justify-between gap-3 rounded-lg py-1.5 text-dense text-muted transition-colors hover:text-accent"
+                              className="flex min-h-11 items-center justify-between gap-3 rounded-lg py-2 text-dense text-muted transition-colors hover:text-accent lg:min-h-0 lg:py-1.5"
                               title={chapter.title}
                             >
                               <span className="truncate">{chapter.title}</span>
@@ -306,7 +310,7 @@ export function DashboardPage() {
                           <li>
                             <Link
                               to={`/subjects/${subject.id}`}
-                              className="inline-flex py-1.5 text-xs font-medium text-accent hover:text-accent-strong"
+                              className="inline-flex min-h-11 items-center py-1.5 text-xs font-medium text-accent hover:text-accent-strong lg:min-h-0"
                             >
                               + {chapters.length - 3} autre{chapters.length - 3 > 1 ? 's' : ''} chapitre
                               {chapters.length - 3 > 1 ? 's' : ''}
@@ -319,7 +323,7 @@ export function DashboardPage() {
                         <span className="text-xs text-dim">Aucun chapitre</span>
                         <button
                           type="button"
-                          className="text-xs font-medium text-accent transition-colors hover:text-accent-strong"
+                          className="inline-flex min-h-11 items-center text-xs font-medium text-accent transition-colors hover:text-accent-strong lg:min-h-0"
                           onClick={() => ui.openChapterModal({ subjectId: subject.id })}
                         >
                           Ajouter un chapitre
@@ -350,7 +354,7 @@ export function DashboardPage() {
                   <li key={resource.id}>
                     <Link
                       to={`/resources/${resource.id}`}
-                      className="group flex items-start gap-2.5 rounded-lg px-2.5 py-2 transition-colors hover:bg-surface"
+                      className="group flex min-h-11 items-start gap-2.5 rounded-lg px-2.5 py-2 transition-colors hover:bg-surface lg:min-h-0"
                     >
                       <Icon
                         size={16}
@@ -373,6 +377,8 @@ export function DashboardPage() {
           )}
         </section>
       </div>
+
+      <ReaderPreview selected={previewSource} version={version} />
     </PageContainer>
   );
 }

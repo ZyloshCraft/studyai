@@ -1,13 +1,14 @@
 import { useEffect } from 'react';
 import { Sidebar } from './Sidebar.jsx';
 import { Topbar } from './Topbar.jsx';
+import { MobileNav } from './MobileNav.jsx';
 import { CommandPalette } from './CommandPalette.jsx';
 import { OverlayHost } from './OverlayHost.jsx';
 import { PracticePanel } from './practice/PracticePanel.jsx';
 import { useUi } from '../context/UiContext.jsx';
 import { useRouter } from '../lib/router.jsx';
 
-/** Coque de l'application : barre latérale, barre supérieure, contenu, palette, modales et entraînement. */
+/** Coque de l'application : barre latérale, barre supérieure, contenu, navigation mobile, palette, modales et entraînement. */
 export function AppShell({ children }) {
   const { pathname } = useRouter();
   const { closePractice } = useUi();
@@ -18,13 +19,14 @@ export function AppShell({ children }) {
   }, [pathname, closePractice]);
 
   return (
-    <div className="app-grid flex h-screen overflow-hidden">
+    <div className="app-grid flex h-dvh overflow-hidden">
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar />
         <main id="contenu" className="min-h-0 flex-1 overflow-hidden">
           {children}
         </main>
+        <MobileNav />
       </div>
       <PracticePanel />
       <OverlayHost />

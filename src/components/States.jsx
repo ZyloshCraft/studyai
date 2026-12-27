@@ -31,21 +31,20 @@ export function ErrorState({ title = 'Erreur', message, onRetry, retryLabel = 'R
 
 export function ConnectionErrorState({ message, onRetry }) {
   return (
-    <div className="panel mx-auto max-w-xl p-6">
+    <div className="panel mx-auto max-w-xl p-5 sm:p-6">
       <div className="flex items-start gap-4">
         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-danger/40 bg-danger/10 text-danger">
           <WifiOff size={16} aria-hidden="true" />
         </div>
         <div className="min-w-0">
-          <p className="kicker text-danger">Connexion impossible</p>
-          <h2 className="mt-1 font-display text-xl leading-snug font-medium text-fg">Le serveur local ne répond pas</h2>
+          <p className="kicker text-danger">Hors ligne</p>
+          <h2 className="mt-1 font-display text-xl leading-snug font-medium text-fg">
+            Impossible de joindre StudyAI
+          </h2>
           <p className="mt-2 text-sm leading-relaxed text-muted">
-            {message || "L'API StudyAI n'est pas joignable."} Vérifiez que le serveur tourne sur le port 8790 puis
-            relancez la vérification.
+            Vérifiez la connexion Wi-Fi de cet appareil, puis réessayez.
           </p>
-          <pre className="mt-3 overflow-x-auto rounded-lg border border-line bg-canvas px-3 py-2 font-mono text-xs text-accent">
-            npm run dev
-          </pre>
+          {message ? <p className="mt-1 text-xs leading-relaxed break-words text-dim">{message}</p> : null}
           <div className="mt-4 flex flex-wrap gap-2">
             {onRetry ? (
               <button type="button" className="btn btn-primary" onClick={onRetry}>
@@ -62,7 +61,7 @@ export function ConnectionErrorState({ message, onRetry }) {
 
 export function EmptyState({ icon: Icon, kicker, title, description, children }) {
   return (
-    <div className="panel flex flex-col items-center justify-center px-6 py-12 text-center">
+    <div className="panel flex flex-col items-center justify-center px-5 py-10 text-center sm:px-6 sm:py-12">
       {Icon ? (
         <div className="flex h-11 w-11 items-center justify-center rounded-lg border border-line-strong bg-surface text-accent">
           <Icon size={16} aria-hidden="true" />
@@ -73,7 +72,7 @@ export function EmptyState({ icon: Icon, kicker, title, description, children })
       {description ? (
         <p className="mt-2 max-w-md text-sm leading-relaxed text-muted">{description}</p>
       ) : null}
-      {children ? <div className="mt-5 flex flex-wrap justify-center gap-2">{children}</div> : null}
+      {children ? <div className="mt-5 flex w-full flex-wrap justify-center gap-2 sm:w-auto">{children}</div> : null}
     </div>
   );
 }

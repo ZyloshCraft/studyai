@@ -43,8 +43,8 @@ function readCollapsed() {
 const ROW_ACTIONS =
   'flex shrink-0 items-center gap-0.5 pr-0.5 transition-opacity lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100';
 
-const ICON_ACTION = 'flex h-7 w-7 items-center justify-center rounded-md text-dim transition-colors hover:bg-raised hover:text-accent';
-const ICON_DANGER = 'flex h-7 w-7 items-center justify-center rounded-md text-dim transition-colors hover:bg-raised hover:text-danger';
+const ICON_ACTION = 'flex h-9 w-9 items-center justify-center rounded-md text-dim transition-colors hover:bg-raised hover:text-accent lg:h-7 lg:w-7';
+const ICON_DANGER = 'flex h-9 w-9 items-center justify-center rounded-md text-dim transition-colors hover:bg-raised hover:text-danger lg:h-7 lg:w-7';
 
 function AiFooter() {
   const { ai, status, lastUsage } = useSettings();
@@ -84,7 +84,7 @@ function AiFooter() {
   return (
     <Link
       to="/settings"
-      className="flex items-center gap-2 text-xs text-muted transition-colors hover:text-fg"
+      className="flex min-h-11 items-center gap-2 text-xs text-muted transition-colors hover:text-fg lg:min-h-0"
       title={`IA locale — ${detail}`}
     >
       <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dot}`} aria-hidden="true" />
@@ -208,7 +208,7 @@ function SidebarBody({ onNavigate, onClose }) {
       to={to}
       onClick={onNavigate}
       aria-current={active ? 'page' : undefined}
-      className={`mx-2 flex h-9 items-center gap-2.5 rounded-lg px-3 text-sm transition-colors ${
+      className={`mx-2 flex h-11 items-center gap-2.5 rounded-lg px-3 text-sm transition-colors lg:h-9 ${
         active
           ? 'bg-accent-soft font-medium text-accent'
           : 'text-muted hover:bg-surface hover:text-fg'
@@ -221,7 +221,7 @@ function SidebarBody({ onNavigate, onClose }) {
 
   return (
     <div className="flex h-full min-h-0 w-full flex-col bg-panel">
-      <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-line px-4">
+      <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-line px-4 pt-[env(safe-area-inset-top)]">
         <Link to="/" onClick={onNavigate} className="flex min-w-0 items-center gap-2.5">
           <BrandMark />
           <span className="font-display text-lg leading-none font-medium text-fg">StudyAI</span>
@@ -302,14 +302,14 @@ function SidebarBody({ onNavigate, onClose }) {
               return (
                 <li key={subject.id}>
                   <div
-                    className={`group mx-1 flex min-h-9 items-center gap-0.5 rounded-lg pr-1 transition-colors ${
+                    className={`group mx-1 flex min-h-11 items-center gap-0.5 rounded-lg pr-1 transition-colors lg:min-h-9 ${
                       subjectActive ? 'bg-accent-soft' : 'hover:bg-surface'
                     }`}
                   >
                     <button
                       type="button"
                       onClick={() => toggleSubject(subject.id)}
-                      className="flex h-9 w-6 shrink-0 items-center justify-center text-dim transition-colors hover:text-fg"
+                      className="flex h-11 w-8 shrink-0 items-center justify-center text-dim transition-colors hover:text-fg lg:h-9 lg:w-6"
                       aria-label={isCollapsed ? `Déplier ${subject.name}` : `Replier ${subject.name}`}
                       aria-expanded={!isCollapsed}
                       disabled={chapters.length === 0}
@@ -326,7 +326,7 @@ function SidebarBody({ onNavigate, onClose }) {
                       to={`/subjects/${subject.id}`}
                       onClick={onNavigate}
                       aria-current={subjectActive ? 'page' : undefined}
-                      className={`flex min-w-0 flex-1 items-center gap-2 py-1.5 text-sm ${
+                      className={`flex min-w-0 flex-1 items-center gap-2 py-2 text-sm lg:py-1.5 ${
                         subjectContains ? 'font-medium text-fg' : 'text-muted hover:text-fg'
                       }`}
                       title={subject.name}
@@ -371,7 +371,7 @@ function SidebarBody({ onNavigate, onClose }) {
                         return (
                           <li key={chapter.id}>
                             <div
-                              className={`group mx-1 flex min-h-9 items-center gap-0.5 rounded-lg pr-1 pl-4 transition-colors ${
+                              className={`group mx-1 flex min-h-11 items-center gap-0.5 rounded-lg pr-1 pl-4 transition-colors lg:min-h-9 ${
                                 chapterActive ? 'bg-accent-soft' : 'hover:bg-surface'
                               }`}
                             >
@@ -379,7 +379,7 @@ function SidebarBody({ onNavigate, onClose }) {
                                 to={`/chapters/${chapter.id}`}
                                 onClick={onNavigate}
                                 aria-current={chapterActive ? 'page' : undefined}
-                                className={`flex min-w-0 flex-1 items-center gap-2 py-1.5 pl-2 text-dense ${
+                                className={`flex min-w-0 flex-1 items-center gap-2 py-2 pl-2 text-dense lg:py-1.5 ${
                                   chapterContains ? 'font-medium text-fg' : 'text-muted hover:text-fg'
                                 }`}
                                 title={chapter.title}
@@ -421,7 +421,7 @@ function SidebarBody({ onNavigate, onClose }) {
                                   return (
                                     <li key={resource.id}>
                                       <div
-                                        className={`group mx-1 flex min-h-9 items-center gap-0.5 rounded-lg pr-1 transition-colors ${
+                                        className={`group mx-1 flex min-h-11 items-center gap-0.5 rounded-lg pr-1 transition-colors lg:min-h-9 ${
                                           active ? 'bg-accent-soft' : 'hover:bg-surface'
                                         }`}
                                       >
@@ -429,7 +429,7 @@ function SidebarBody({ onNavigate, onClose }) {
                                           to={`/resources/${resource.id}`}
                                           onClick={onNavigate}
                                           aria-current={active ? 'page' : undefined}
-                                          className={`flex min-w-0 flex-1 items-center gap-2 py-1.5 pl-3 text-dense ${
+                                          className={`flex min-w-0 flex-1 items-center gap-2 py-2 pl-3 text-dense lg:py-1.5 ${
                                             active ? 'font-medium text-fg' : 'text-muted hover:text-fg'
                                           }`}
                                           title={resource.title}
@@ -471,7 +471,7 @@ function SidebarBody({ onNavigate, onClose }) {
                                 <button
                                   type="button"
                                   onClick={() => ui.openImportModal({ chapterId: chapter.id })}
-                                  className="py-1 text-xs text-dim transition-colors hover:text-accent"
+                                  className="inline-flex min-h-10 items-center py-1 text-xs text-dim transition-colors hover:text-accent lg:min-h-0"
                                 >
                                   + Importer une ressource
                                 </button>
@@ -488,7 +488,7 @@ function SidebarBody({ onNavigate, onClose }) {
                       <button
                         type="button"
                         onClick={() => ui.openChapterModal({ subjectId: subject.id })}
-                        className="py-1 text-xs text-dim transition-colors hover:text-accent"
+                        className="inline-flex min-h-10 items-center py-1 text-xs text-dim transition-colors hover:text-accent lg:min-h-0"
                       >
                         + Ajouter un chapitre
                       </button>
@@ -501,7 +501,7 @@ function SidebarBody({ onNavigate, onClose }) {
         </div>
       </div>
 
-      <div className="flex shrink-0 flex-col gap-2.5 border-t border-line px-4 py-3">
+      <div className="flex shrink-0 flex-col gap-2.5 border-t border-line px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <GamificationFooter />
         <AiFooter />
         {authRequired ? (
@@ -509,7 +509,7 @@ function SidebarBody({ onNavigate, onClose }) {
             type="button"
             onClick={handleLogout}
             disabled={loggingOut}
-            className="flex items-center gap-2 text-xs text-muted transition-colors hover:text-danger disabled:opacity-60"
+            className="flex min-h-11 items-center gap-2 text-xs text-muted transition-colors hover:text-danger disabled:opacity-60 lg:min-h-0"
           >
             <LogOut size={16} aria-hidden="true" />
             {loggingOut ? 'Déconnexion…' : 'Se déconnecter'}

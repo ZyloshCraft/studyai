@@ -33,7 +33,7 @@ export function ResourceChecklist({ resources, selected, onChange, disabled = fa
             type="button"
             onClick={toggleAll}
             disabled={disabled}
-            className="text-xs font-medium text-accent transition-colors hover:text-accent-strong disabled:cursor-not-allowed disabled:opacity-45"
+            className="inline-flex min-h-11 items-center px-1 text-xs font-medium text-accent transition-colors hover:text-accent-strong disabled:cursor-not-allowed disabled:opacity-45 lg:min-h-0"
           >
             {allSelected ? 'Tout décocher' : 'Tout cocher'}
           </button>
@@ -46,7 +46,7 @@ export function ResourceChecklist({ resources, selected, onChange, disabled = fa
           return (
             <li key={resource.id}>
               <label
-                className={`flex items-start gap-2 rounded-md border px-2 py-1.5 text-dense transition-colors ${
+                className={`flex min-h-11 items-start gap-2.5 rounded-md border px-2.5 py-2 text-dense transition-colors ${
                   checked
                     ? 'border-accent/40 bg-accent/[0.06] text-fg'
                     : 'border-transparent text-muted hover:text-fg'

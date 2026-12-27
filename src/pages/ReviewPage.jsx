@@ -68,21 +68,21 @@ function PlanOverview({ plan, onStart, onRefresh, refreshing, refreshError }) {
   const { summary, items, neglectedChapters } = plan;
   const progress = summary.plannedToday > 0 ? Math.min(1, summary.reviewedToday / summary.plannedToday) : 0;
   const extraDue = Math.max(0, summary.dueCount - items.length);
+  const hasDue = summary.dueCount > 0;
 
   return (
-    <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
+    <div className="space-y-5 sm:space-y-6">
+      <header className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="kicker">
             <Brain size={16} aria-hidden="true" />
             Révision guidée
           </p>
-          <h1 className="mt-1.5 font-display text-3xl leading-tight font-medium text-fg sm:text-4xl">
+          <h1 className="mt-1 font-display text-2xl leading-tight font-medium text-fg sm:text-4xl">
             Plan du jour
           </h1>
           <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-muted">
-            Les erreurs de quiz reviennent le jour même, puis à 1, 3 et 7 jours avant de s’espacer jusqu’à
-            maîtrise. Les chapitres délaissés depuis plus de 7 jours sont signalés en bas de page.
+            Les erreurs reviennent le jour même, puis à 1, 3 et 7 jours jusqu’à maîtrise.
           </p>
         </div>
         <button
@@ -91,9 +91,11 @@ function PlanOverview({ plan, onStart, onRefresh, refreshing, refreshError }) {
           onClick={onRefresh}
           disabled={refreshing}
           aria-busy={refreshing}
+          aria-label="Actualiser le plan"
+          title="Actualiser"
         >
           <RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} aria-hidden="true" />
-          Actualiser
+          <span className="hidden sm:inline">Actualiser</span>
         </button>
       </header>
 
@@ -101,102 +103,105 @@ function PlanOverview({ plan, onStart, onRefresh, refreshing, refreshError }) {
         <InlineError>Impossible d’actualiser le plan : {refreshError.message || 'erreur inconnue.'}</InlineError>
       ) : null}
 
-      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <SummaryTile
-          label="À revoir aujourd’hui"
-          value={formatNumber(summary.dueCount)}
-          hint={
-            summary.dueCount > 0
-              ? `${pluralize(summary.errorCount, 'erreur')} de quiz en priorité`
-              : 'Aucune question due'
-          }
-        />
-        <SummaryTile
-          label="Erreurs de quiz"
-          value={formatNumber(summary.errorCount)}
-          hint="Corrigées avant les révisions espacées"
-        />
-        <SummaryTile
-          label="Révisées aujourd’hui"
-          value={formatNumber(summary.reviewedToday)}
-          hint={`sur ${formatNumber(summary.plannedToday)} prévue${summary.plannedToday > 1 ? 's' : ''}`}
-        />
-        <SummaryTile
-          label="Prochaine échéance"
-          value={summary.nextDueDay ? formatReviewDayShort(summary.nextDueDay) : '—'}
-          hint={
-            summary.nextDueDay
-              ? `${relativeDayLabel(summary.nextDueDay, plan.today)} · ${formatReviewDay(summary.nextDueDay)}`
-              : summary.totalItems > 0
-                ? 'Tout est planifié aujourd’hui'
-                : 'Rien de planifié'
-          }
-        />
-      </dl>
+      <section aria-label="Progression du jour" className="panel overflow-hidden">
+        <div className="p-5 sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-medium text-muted">Aujourd’hui</p>
+              {hasDue ? (
+                <h2 className="mt-1.5 font-display text-2xl leading-snug font-medium text-fg sm:text-3xl">
+                  <span className="marker tabular-nums">{formatNumber(summary.dueCount)}</span>{' '}
+                  {summary.dueCount > 1 ? 'questions à réviser' : 'question à réviser'}
+                </h2>
+              ) : (
+                <h2 className="mt-1.5 font-display text-2xl leading-snug font-medium text-fg sm:text-3xl">
+                  {summary.totalItems > 0 ? 'Tout est à jour' : 'Rien à réviser aujourd’hui'}
+                </h2>
+              )}
+              <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-muted">
+                {hasDue
+                  ? summary.errorCount > 0
+                    ? `${pluralize(summary.errorCount, 'erreur')} de quiz ${summary.errorCount > 1 ? 'passent' : 'passe'} en priorité${
+                        extraDue > 0 ? ` · ${extraDue} autre${extraDue > 1 ? 's' : ''} ensuite` : ''
+                      }.`
+                    : 'Questions espacées prêtes à être révisées.'
+                  : summary.totalItems > 0
+                    ? summary.nextDueDay
+                      ? `Prochaine révision ${relativeDayLabel(summary.nextDueDay, plan.today)} (${formatReviewDay(summary.nextDueDay)}).`
+                      : 'Continuez à vous entraîner en attendant la prochaine échéance.'
+                    : 'Les questions ratées en quiz arrivent ici automatiquement, le jour même.'}
+              </p>
+            </div>
 
-      <section aria-label="Progression du jour" className="panel px-4 py-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-dense">
-          <span className="font-medium text-fg">Progression du jour</span>
-          <span className="text-xs text-muted tabular-nums">
-            {formatNumber(summary.reviewedToday)} / {formatNumber(summary.plannedToday)} question
-            {summary.plannedToday > 1 ? 's' : ''}
-          </span>
+            {items.length > 0 ? (
+              <button type="button" className="btn btn-primary w-full sm:w-auto" onClick={onStart}>
+                <Play size={16} aria-hidden="true" />
+                Commencer ({items.length})
+              </button>
+            ) : null}
+          </div>
+
+          {summary.plannedToday > 0 ? (
+            <div className="mt-5">
+              <div className="flex items-center justify-between gap-2 text-xs text-muted tabular-nums">
+                <span>Progression du jour</span>
+                <span>
+                  {formatNumber(summary.reviewedToday)} / {formatNumber(summary.plannedToday)} révisée
+                  {summary.plannedToday > 1 ? 's' : ''}
+                </span>
+              </div>
+              <div
+                className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-line"
+                role="progressbar"
+                aria-label="Progression de la révision du jour"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.round(progress * 100)}
+              >
+                <div
+                  className="h-full origin-left rounded-full bg-accent transition-transform duration-500 ease-paper"
+                  style={{ transform: `scaleX(${progress})` }}
+                />
+              </div>
+            </div>
+          ) : null}
+
+          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-line pt-3 text-xs text-muted">
+            <span>
+              Erreurs de quiz :{' '}
+              <span className="font-medium text-fg tabular-nums">{formatNumber(summary.errorCount)}</span>
+            </span>
+            <span>
+              Révisions espacées :{' '}
+              <span className="font-medium text-fg tabular-nums">{formatNumber(summary.reviewCount)}</span>
+            </span>
+            {summary.nextDueDay ? (
+              <span className="inline-flex items-center gap-1">
+                <CalendarClock size={16} className="text-dim" aria-hidden="true" />
+                Prochaine : {relativeDayLabel(summary.nextDueDay, plan.today)} ({formatReviewDayShort(summary.nextDueDay)})
+              </span>
+            ) : null}
+          </div>
         </div>
-        <div
-          className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-line"
-          role="progressbar"
-          aria-label="Progression de la révision du jour"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={Math.round(progress * 100)}
-        >
-          <div
-            className="h-full origin-left rounded-full bg-accent transition-transform duration-500 ease-paper"
-            style={{ transform: `scaleX(${progress})` }}
-          />
-        </div>
-        <p className="mt-1.5 text-xs text-dim">
-          {summary.plannedToday === 0
-            ? 'Aucune question à réviser aujourd’hui.'
-            : summary.dueCount === 0
-              ? 'Toutes les questions du jour sont révisées.'
-              : `${pluralize(summary.dueCount, 'question')} encore à réviser aujourd’hui.`}
-        </p>
       </section>
 
       {items.length > 0 ? (
         <section aria-label="File de révision" className="panel overflow-hidden">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-4 sm:px-5">
-            <div className="min-w-0">
-              <h2 className="font-display text-xl leading-snug font-medium text-fg">
-                File de révision
-              </h2>
-              <p className="mt-0.5 text-xs leading-relaxed text-muted">
-                {pluralize(items.length, 'question')} prête{items.length > 1 ? 's' : ''} à être révisée
-                {items.length > 1 ? 's' : ''}
-                {extraDue > 0
-                  ? ` · ${extraDue} autre${extraDue > 1 ? 's' : ''} suivra${extraDue > 1 ? 'ont' : ''} après cette série`
-                  : ''}
-                .
-              </p>
-            </div>
-            <button type="button" className="btn btn-primary shrink-0" onClick={onStart}>
-              <Play size={16} aria-hidden="true" />
-              Commencer la révision
-            </button>
+          <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
+            <h2 className="font-display text-xl leading-snug font-medium text-fg">À réviser</h2>
+            <span className="text-xs text-dim tabular-nums">{pluralize(items.length, 'question')}</span>
           </div>
 
           <ol className="divide-y divide-line">
             {items.map((item, index) => (
-              <li key={item.id} className="flex items-start gap-3 px-4 py-3.5 sm:px-5">
-                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-line bg-surface text-xs font-medium text-muted tabular-nums">
+              <li key={item.id} className="flex items-start gap-3 px-4 py-3 sm:px-5">
+                <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-line bg-surface text-xs font-medium text-muted tabular-nums">
                   {index + 1}
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <ReasonChip reason={item.reason} />
                     <span className="chip">{quizKindLabel(item.type)}</span>
-                    <span className="chip">{difficultyLabel(item.difficulty)}</span>
                     {overdueLabel(item.overdueDays) ? (
                       <span className="chip chip-warn">
                         <Clock size={16} aria-hidden="true" />
@@ -204,10 +209,10 @@ function PlanOverview({ plan, onStart, onRefresh, refreshing, refreshError }) {
                       </span>
                     ) : null}
                   </div>
-                  <div className="mt-2 text-dense leading-relaxed text-fg">
+                  <div className="mt-1.5 line-clamp-3 overflow-hidden text-dense leading-relaxed text-fg sm:line-clamp-none">
                     <MarkdownView content={item.prompt} />
                   </div>
-                  <p className="mt-1.5 truncate text-xs text-dim">
+                  <p className="mt-1 truncate text-xs text-dim">
                     {item.subjectName} · {item.chapterTitle}
                     {item.lapses > 1 ? ` · ratée ${item.lapses} fois` : ''}
                   </p>
@@ -218,7 +223,7 @@ function PlanOverview({ plan, onStart, onRefresh, refreshing, refreshError }) {
         </section>
       ) : (
         <section aria-label="Aucune question due" className="panel px-5 py-7 text-center">
-          <CheckCircle2 size={16} className="mx-auto text-ok" aria-hidden="true" />
+          <CheckCircle2 size={18} className="mx-auto text-ok" aria-hidden="true" />
           <h2 className="mt-2.5 font-display text-xl leading-snug font-medium text-fg">
             {summary.totalItems > 0 ? 'Tout est à jour' : 'Aucune question en révision'}
           </h2>
@@ -227,10 +232,10 @@ function PlanOverview({ plan, onStart, onRefresh, refreshing, refreshError }) {
               ? summary.nextDueDay
                 ? `Prochaine révision ${relativeDayLabel(summary.nextDueDay, plan.today)} (${formatReviewDay(summary.nextDueDay)}). Continuez à vous entraîner en attendant.`
                 : 'Continuez à vous entraîner en attendant la prochaine échéance.'
-              : 'Les questions ratées en quiz arrivent automatiquement ici le jour même, puis reviennent à intervalles espacés jusqu’à ce que vous les maîtrisiez.'}
+              : 'Les questions ratées en quiz arrivent ici le jour même, puis reviennent à intervalles espacés jusqu’à ce que vous les maîtrisiez.'}
           </p>
           <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-            <Link to="/" className="btn">
+            <Link to="/" className="btn w-full sm:w-auto">
               <BookOpen size={16} aria-hidden="true" />
               Retour à la bibliothèque
             </Link>
@@ -239,11 +244,11 @@ function PlanOverview({ plan, onStart, onRefresh, refreshing, refreshError }) {
       )}
 
       {neglectedChapters.length > 0 ? (
-        <section aria-label="Chapitres délaissés">
+        <section aria-label="Chapitres à relancer">
           <div className="mb-3">
-            <h2 className="font-display text-2xl leading-snug font-medium text-fg">Chapitres délaissés</h2>
+            <h2 className="font-display text-2xl leading-snug font-medium text-fg">Chapitres à relancer</h2>
             <p className="mt-0.5 text-sm leading-relaxed text-muted">
-              Sans quiz, exercice, révision ni tuteur depuis plus de 7 jours. Un quiz relance le chapitre.
+              Sans entraînement depuis plus de 7 jours. Un quiz suffit à les relancer.
             </p>
           </div>
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -270,13 +275,16 @@ function PlanOverview({ plan, onStart, onRefresh, refreshing, refreshError }) {
                 <div className="mt-3.5 flex flex-wrap items-center gap-2 border-t border-line pt-3">
                   <button
                     type="button"
-                    className="btn btn-primary btn-sm"
+                    className="btn btn-primary btn-sm flex-1 sm:flex-none"
                     onClick={() => ui.openPractice({ chapterId: chapter.chapterId, tab: 'quiz' })}
                   >
                     <ListChecks size={16} aria-hidden="true" />
                     Lancer un quiz
                   </button>
-                  <Link to={`/chapters/${chapter.chapterId}`} className="btn btn-ghost btn-sm">
+                  <Link
+                    to={`/chapters/${chapter.chapterId}`}
+                    className="btn btn-ghost btn-sm flex-1 sm:flex-none"
+                  >
                     Ouvrir le chapitre
                   </Link>
                 </div>
@@ -301,15 +309,15 @@ function SessionSummary({ stats, plan, onContinue, onExit }) {
           <Trophy size={16} aria-hidden="true" />
           Session terminée
         </p>
-        <h1 className="mt-1.5 font-display text-3xl leading-tight font-medium text-fg">
+        <h1 className="mt-1.5 font-display text-2xl leading-tight font-medium text-fg sm:text-3xl">
           Bilan de la révision
         </h1>
         <p className="mt-1.5 text-sm leading-relaxed text-muted">
           {total === 0
             ? 'Aucune question révisée pendant cette session.'
             : stats.wrong === 0
-              ? 'Toutes les questions révisées ont été réussies. Les prochaines échéances sont repoussées.'
-              : 'Les questions ratées reviendront dès demain pour être consolidées.'}
+              ? 'Tout est juste. Les prochaines échéances sont repoussées.'
+              : 'Les questions ratées reviendront plus vite pour être consolidées.'}
         </p>
 
         <dl className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -341,14 +349,22 @@ function SessionSummary({ stats, plan, onContinue, onExit }) {
           </div>
         ) : null}
 
-        <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-line pt-4">
+        <div className="mt-5 flex flex-col gap-2 border-t border-line pt-4 sm:flex-row sm:flex-wrap sm:items-center">
           {nextItems.length > 0 ? (
-            <button type="button" className="btn btn-primary" onClick={() => onContinue(nextItems)}>
+            <button
+              type="button"
+              className="btn btn-primary w-full sm:w-auto"
+              onClick={() => onContinue(nextItems)}
+            >
               <Play size={16} aria-hidden="true" />
-              Continuer la révision ({nextItems.length})
+              Continuer ({nextItems.length})
             </button>
           ) : null}
-          <button type="button" className={`btn ${nextItems.length > 0 ? '' : 'btn-primary'}`} onClick={onExit}>
+          <button
+            type="button"
+            className={`btn w-full sm:w-auto ${nextItems.length > 0 ? '' : 'btn-primary'}`}
+            onClick={onExit}
+          >
             <ArrowLeft size={16} aria-hidden="true" />
             Retour au plan
           </button>
@@ -564,7 +580,7 @@ function ReviewSession({ initialItems, plan, onPlanUpdate, onExit, onContinue, o
                       setSelected(index);
                       setActionError(null);
                     }}
-                    className={`flex w-full items-start gap-2.5 rounded-lg border px-3 py-2 text-left text-dense leading-relaxed transition-colors disabled:cursor-default ${cls}`}
+                    className={`flex min-h-12 w-full items-start gap-3 rounded-lg border px-4 py-3 text-left text-sm leading-relaxed transition-colors disabled:cursor-default ${cls}`}
                   >
                     <span
                       className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border text-xs font-medium tabular-nums ${
@@ -612,13 +628,21 @@ function ReviewSession({ initialItems, plan, onPlanUpdate, onExit, onContinue, o
                     : 'Le mot ou l’expression manquante…'
                 }
                 autoComplete="off"
+                autoCapitalize="none"
+                autoCorrect="off"
+                enterKeyHint="done"
                 spellCheck="false"
+                onKeyDown={(event) => {
+                  if (event.key !== 'Enter' || event.nativeEvent?.isComposing) return;
+                  event.preventDefault();
+                  if (!answering && !result) submitAnswer();
+                }}
               />
               <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
-                <label className="inline-flex items-center gap-1.5 text-xs text-muted">
+                <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-xs text-muted sm:min-h-0">
                   <input
                     type="checkbox"
-                    className="h-4 w-4 accent-[var(--color-accent)]"
+                    className="h-5 w-5 accent-[var(--color-accent)] sm:h-4 sm:w-4"
                     checked={semantic}
                     onChange={(event) => setSemantic(event.target.checked)}
                     disabled={answering}
@@ -633,7 +657,10 @@ function ReviewSession({ initialItems, plan, onPlanUpdate, onExit, onContinue, o
           ) : null}
 
           {revealed ? (
-            <div className="mt-4 rounded-lg border border-line bg-surface/60 p-3.5" aria-live="polite">
+            <div
+              className="anim-rise mt-4 rounded-lg border border-line bg-surface/60 p-3.5"
+              aria-live="polite"
+            >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className={`text-xs font-medium ${isCorrect ? 'text-ok' : 'text-danger'}`}>{label}</p>
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -704,11 +731,11 @@ function ReviewSession({ initialItems, plan, onPlanUpdate, onExit, onContinue, o
             </div>
           ) : null}
 
-          <div className="mt-4 flex flex-wrap items-center gap-2">
+          <div className="sticky bottom-0 z-10 -mx-4 -mb-4 mt-4 flex flex-col gap-2 rounded-b-xl border-t border-line bg-canvas/95 px-4 py-3 backdrop-blur sm:static sm:mx-0 sm:mb-0 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2 sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
             {revealed ? (
               <button
                 type="button"
-                className="btn btn-primary"
+                className="btn btn-primary w-full sm:w-auto"
                 onClick={goNext}
                 disabled={answering}
               >
@@ -718,7 +745,7 @@ function ReviewSession({ initialItems, plan, onPlanUpdate, onExit, onContinue, o
             ) : (
               <button
                 type="button"
-                className="btn btn-primary"
+                className="btn btn-primary w-full sm:w-auto"
                 onClick={submitAnswer}
                 disabled={
                   answering ||
@@ -733,7 +760,7 @@ function ReviewSession({ initialItems, plan, onPlanUpdate, onExit, onContinue, o
                 {answering ? 'Vérification…' : 'Valider'}
               </button>
             )}
-            <span className="text-xs text-dim">
+            <span className="hidden text-xs text-dim sm:inline">
               Ctrl + Entrée pour {revealed ? 'continuer' : 'valider'}
             </span>
           </div>

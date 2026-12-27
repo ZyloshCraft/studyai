@@ -36,6 +36,7 @@
 
 :root {
   --selection-bg: rgba(29, 78, 137, 0.18);
+  --marker-bg: rgba(29, 78, 137, 0.16);
   --prose-body: #2a251e;
   --prose-heading: #1f1b16;
   --prose-h3: #1d4e89;
@@ -70,6 +71,7 @@ html.dark {
   --color-ok: #7dbb93;
 
   --selection-bg: rgba(143, 179, 220, 0.28);
+  --marker-bg: rgba(143, 179, 220, 0.26);
   --prose-body: #d6d0c5;
   --prose-heading: #f1ece2;
   --prose-h3: #a8c4e4;
@@ -99,12 +101,14 @@ html.dark {
 
   body {
     margin: 0;
+    overflow-x: hidden;
     background-color: var(--color-canvas);
     color: var(--color-fg);
     font-family: var(--font-sans);
     font-size: 15px;
     line-height: 1.6;
     -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
     text-rendering: optimizeLegibility;
   }
 
@@ -226,13 +230,18 @@ html.dark {
     transition:
       border-color 140ms var(--ease-paper),
       color 140ms var(--ease-paper),
-      background-color 140ms var(--ease-paper);
+      background-color 140ms var(--ease-paper),
+      transform 120ms var(--ease-paper);
   }
 
   .btn:hover:not(:disabled) {
     border-color: var(--color-dim);
     color: var(--color-fg);
     background-color: var(--color-raised);
+  }
+
+  .btn:active:not(:disabled) {
+    transform: scale(0.98);
   }
 
   .btn:disabled {
@@ -415,6 +424,25 @@ html.dark {
     width: 1px;
     background: var(--prose-margin);
   }
+
+  /* Signature StudyAI : une bande de surligneur bleu derrière le texte, sans dégradé. */
+  .marker {
+    padding-inline: 0.08em;
+    border-radius: 2px;
+    box-shadow: inset 0 -0.42em 0 var(--marker-bg);
+  }
+
+  .topbar-safe {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+
+  .mobile-nav {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .safe-bottom {
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+  }
 }
 
 /* ── Ajustements du thème sombre ────────────────────────────────── */
@@ -464,6 +492,15 @@ html.dark .panel-raised {
   }
 }
 
+@keyframes studyai-sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
 .anim-fade {
   animation: studyai-fade 160ms var(--ease-paper) both;
 }
@@ -480,12 +517,78 @@ html.dark .panel-raised {
   animation: studyai-slide-in-right 220ms var(--ease-paper) both;
 }
 
+/* Feuilles mobiles : remontent du bas sur petit écran, glissent depuis la droite sur grand écran. */
+.modal-sheet {
+  animation: studyai-sheet-up 260ms var(--ease-paper) both;
+}
+
+.practice-drawer {
+  animation: studyai-sheet-up 280ms var(--ease-paper) both;
+  border-radius: 16px 16px 0 0;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@media (min-width: 640px) {
+  .modal-sheet {
+    animation: studyai-rise 200ms var(--ease-paper) both;
+  }
+}
+
+@media (min-width: 1024px) {
+  .practice-drawer {
+    animation: studyai-slide-in-right 220ms var(--ease-paper) both;
+    border-radius: 0;
+    padding-bottom: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .anim-fade,
   .anim-rise,
   .anim-slide-in,
-  .anim-slide-in-right {
+  .anim-slide-in-right,
+  .modal-sheet,
+  .practice-drawer {
     animation: none;
+  }
+}
+
+/* ── Confort tactile mobile / tablette ──────────────────────────── */
+
+@media (max-width: 1023px) {
+  .btn,
+  .btn-sm {
+    height: 2.75rem;
+    padding-inline: 0.875rem;
+    font-size: 0.875rem;
+  }
+
+  .btn-sm {
+    padding-inline: 0.75rem;
+    font-size: 0.8125rem;
+  }
+
+  .btn-icon,
+  .btn-sm.btn-icon {
+    width: 2.75rem;
+    padding: 0;
+  }
+
+  .field {
+    min-height: 2.75rem;
+    font-size: 1rem;
+  }
+
+  textarea.field {
+    font-size: 1rem;
+  }
+
+  .margin-rule {
+    padding-left: 1.25rem;
+  }
+
+  .margin-rule::before {
+    left: 0.375rem;
   }
 }
 

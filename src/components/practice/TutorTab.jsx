@@ -64,7 +64,7 @@ function MiniQuestion({ conversion, onSelect, onSubmit, onRetry, onClose }) {
               disabled={submitted}
               aria-pressed={isPicked}
               onClick={() => onSelect(index)}
-              className={`flex w-full items-start gap-2.5 rounded-lg border px-2.5 py-1.5 text-left text-dense leading-relaxed transition-colors disabled:cursor-default ${cls}`}
+              className={`flex min-h-12 w-full items-start gap-3 rounded-lg border px-4 py-3 text-left text-sm leading-relaxed transition-colors disabled:cursor-default ${cls}`}
             >
               <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-line-strong text-xs font-medium text-dim tabular-nums">
                 {optionLetter(index)}
@@ -465,7 +465,7 @@ export function TutorTab({ chapterId, resources, presetResourceId, active = true
           aria-checked={socratic}
           onClick={toggleMode}
           disabled={modeBusy}
-          className={`inline-flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left transition-colors disabled:opacity-55 ${
+          className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-3 py-2 text-left transition-colors disabled:opacity-55 sm:min-h-0 sm:px-2.5 sm:py-1.5 ${
             socratic
               ? 'border-warn/50 bg-warn/[0.08] text-warn'
               : 'border-line bg-canvas/50 text-muted hover:border-line-strong hover:text-fg'
@@ -520,13 +520,14 @@ export function TutorTab({ chapterId, resources, presetResourceId, active = true
         spellCheck="false"
       />
 
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+      <div className="mt-2 flex flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <span className="text-xs text-dim tabular-nums">
-          {text.length.toLocaleString('fr-FR')} / {MAX_CHAT_MESSAGE_CHARS.toLocaleString('fr-FR')} · Ctrl + Entrée pour envoyer
+          {text.length.toLocaleString('fr-FR')} / {MAX_CHAT_MESSAGE_CHARS.toLocaleString('fr-FR')}
+          <span className="hidden sm:inline"> · Ctrl + Entrée pour envoyer</span>
         </span>
         <button
           type="button"
-          className="btn btn-primary btn-sm"
+          className="btn btn-primary btn-sm w-full sm:w-auto"
           onClick={send}
           disabled={!canSend}
           aria-busy={sending}
@@ -788,7 +789,7 @@ export function TutorTab({ chapterId, resources, presetResourceId, active = true
                         type="button"
                         onClick={() => openThread(item.id)}
                         disabled={openingId !== null}
-                        className="flex w-full items-center justify-between gap-3 rounded-lg border border-line bg-canvas/40 px-3 py-2 text-left transition-colors hover:border-accent/60 disabled:opacity-60"
+                        className="flex min-h-12 w-full items-center justify-between gap-3 rounded-lg border border-line bg-canvas/40 px-3 py-3 text-left transition-colors hover:border-accent/60 disabled:opacity-60"
                       >
                         <span className="min-w-0">
                           <span className="block truncate text-dense font-medium text-fg">

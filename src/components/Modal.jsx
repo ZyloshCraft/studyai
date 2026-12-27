@@ -73,7 +73,7 @@ export function Modal({ title, kicker, onClose, children, footer, size = 'md', b
 
   return createPortal(
     <div
-      className="anim-fade fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4 pt-[6vh] backdrop-blur-[2px]"
+      className="anim-fade fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-[2px] sm:items-start sm:overflow-y-auto sm:p-4 sm:pt-[6vh]"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && !busy) onClose?.();
       }}
@@ -84,9 +84,10 @@ export function Modal({ title, kicker, onClose, children, footer, size = 'md', b
         aria-modal="true"
         aria-label={title}
         tabIndex={-1}
-        className={`anim-rise relative flex max-h-[calc(100vh-3rem)] w-full ${SIZES[size] ?? SIZES.md} flex-col overflow-hidden rounded-xl border border-line-strong bg-panel shadow-2xl outline-none`}
+        className={`modal-sheet relative flex max-h-[92dvh] w-full ${SIZES[size] ?? SIZES.md} flex-col overflow-hidden rounded-t-2xl border border-line-strong bg-panel shadow-2xl outline-none sm:max-h-[calc(100dvh-3rem)] sm:rounded-xl`}
       >
-        <header className="flex shrink-0 items-start justify-between gap-4 border-b border-line px-5 py-4">
+        <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-line-strong sm:hidden" aria-hidden="true" />
+        <header className="flex shrink-0 items-start justify-between gap-4 border-b border-line px-4 py-3.5 sm:px-5 sm:py-4">
           <div className="min-w-0">
             {kicker ? <p className="kicker">{kicker}</p> : null}
             <h2 className="mt-1 truncate font-display text-2xl leading-tight font-medium text-fg">{title}</h2>
@@ -101,9 +102,9 @@ export function Modal({ title, kicker, onClose, children, footer, size = 'md', b
             <X size={16} aria-hidden="true" />
           </button>
         </header>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5">{children}</div>
         {footer ? (
-          <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-line bg-canvas/60 px-5 py-3">
+          <footer className="safe-bottom flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-line bg-canvas/60 px-4 pt-3 sm:px-5 sm:pb-3">
             {footer}
           </footer>
         ) : null}

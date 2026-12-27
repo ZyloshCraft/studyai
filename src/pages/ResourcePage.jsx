@@ -131,7 +131,7 @@ function ResourceDetails({ resource, isImage }) {
 
   return (
     <details className="group shrink-0 border-t border-line bg-surface/40">
-      <summary className="flex cursor-pointer items-center gap-1.5 px-3 py-2.5 text-xs font-medium text-muted transition-colors select-none hover:text-accent">
+      <summary className="flex min-h-11 cursor-pointer items-center gap-1.5 px-3 py-2.5 text-xs font-medium text-muted transition-colors select-none hover:text-accent">
         <ChevronRight size={16} className="transition-transform group-open:rotate-90" aria-hidden="true" />
         Détails de la ressource
       </summary>
@@ -528,7 +528,7 @@ export function ResourcePage() {
   if (hasContent) {
     renderedBody = (
       <div
-        className={`min-h-0 px-5 py-5 sm:px-7 sm:py-6 ${
+        className={`min-h-0 px-4 py-4 sm:px-7 sm:py-6 ${
           isSplit ? 'lg:flex-1 lg:overflow-y-auto' : 'flex-1 overflow-y-auto'
         }`}
       >
@@ -603,7 +603,7 @@ export function ResourcePage() {
   } else if (imageSource) {
     renderedBody = (
       <div
-        className={`min-h-0 px-5 py-6 ${
+        className={`min-h-0 px-4 py-5 ${
           isSplit ? 'lg:flex-1 lg:overflow-y-auto' : 'flex-1 overflow-y-auto'
         }`}
       >
@@ -625,7 +625,7 @@ export function ResourcePage() {
   } else if (resource.extractionStatus === 'error') {
     renderedBody = (
       <div
-        className={`min-h-0 px-5 py-6 sm:px-7 ${
+        className={`min-h-0 px-4 py-5 sm:px-7 sm:py-6 ${
           isSplit ? 'lg:flex-1 lg:overflow-y-auto' : 'flex-1 overflow-y-auto'
         }`}
       >
@@ -650,7 +650,7 @@ export function ResourcePage() {
   } else if (hasFile && isPdf) {
     renderedBody = (
       <div
-        className={`min-h-0 px-5 py-6 sm:px-7 ${
+        className={`min-h-0 px-4 py-5 sm:px-7 sm:py-6 ${
           isSplit ? 'lg:flex-1 lg:overflow-y-auto' : 'flex-1 overflow-y-auto'
         }`}
       >
@@ -671,7 +671,7 @@ export function ResourcePage() {
   } else {
     renderedBody = (
       <div
-        className={`min-h-0 px-5 py-6 sm:px-7 ${
+        className={`min-h-0 px-4 py-5 sm:px-7 sm:py-6 ${
           isSplit ? 'lg:flex-1 lg:overflow-y-auto' : 'flex-1 overflow-y-auto'
         }`}
       >
@@ -722,7 +722,7 @@ export function ResourcePage() {
             href={resource.fileUrl}
             target="_blank"
             rel="noreferrer"
-            className="link-accent inline-flex shrink-0 items-center gap-1"
+            className="link-accent inline-flex min-h-11 shrink-0 items-center gap-1 sm:min-h-0"
           >
             Ouvrir <ExternalLink size={16} aria-hidden="true" />
           </a>
@@ -779,7 +779,7 @@ export function ResourcePage() {
               href={resource.fileUrl}
               target="_blank"
               rel="noreferrer"
-              className="link-accent inline-flex shrink-0 items-center gap-1"
+              className="link-accent inline-flex min-h-11 shrink-0 items-center gap-1 sm:min-h-0"
             >
               Ouvrir <ExternalLink size={16} aria-hidden="true" />
             </a>
@@ -797,7 +797,7 @@ export function ResourcePage() {
     );
   } else {
     sourceBody = (
-      <div className={`${sourceScroll} px-5 py-6`}>
+      <div className={`${sourceScroll} px-4 py-5 sm:px-5 sm:py-6`}>
         <p className="text-sm text-muted">Aucun texte source à afficher pour cette ressource.</p>
       </div>
     );
@@ -805,12 +805,12 @@ export function ResourcePage() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <header className="shrink-0 border-b border-line bg-panel/70 px-4 py-3 sm:px-6">
+      <header className="shrink-0 border-b border-line bg-panel/70 px-4 py-3 sm:px-6 sm:py-3">
         <div className="mx-auto w-full max-w-[110rem]">
           <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs font-medium">
             <Link
               to={`/chapters/${resource.chapterId}`}
-              className="inline-flex min-w-0 items-center gap-1 text-muted transition-colors hover:text-accent"
+              className="inline-flex min-h-11 min-w-0 items-center gap-1 text-muted transition-colors hover:text-accent lg:min-h-0"
               title={context ? `Retour au chapitre ${context.chapter.title}` : 'Retour au chapitre'}
             >
               <ArrowLeft size={16} className="shrink-0" aria-hidden="true" />
@@ -833,7 +833,7 @@ export function ResourcePage() {
 
           <div className="mt-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
             <div className="min-w-0 flex-1 basis-72">
-              <h1 className="font-display text-3xl leading-tight font-medium break-words text-fg sm:text-4xl">
+              <h1 className="font-display text-2xl leading-tight font-medium break-words text-fg sm:text-4xl">
                 {resource.title}
               </h1>
               <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted">
@@ -869,9 +869,9 @@ export function ResourcePage() {
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
+            <div className="flex w-full flex-wrap items-center gap-x-2 gap-y-2 sm:w-auto">
               <div
-                className="flex flex-wrap items-center gap-0.5"
+                className="grid w-full grid-cols-4 gap-1.5 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-0.5"
                 role="group"
                 aria-label="Entraînement sur cette ressource"
               >
@@ -889,62 +889,68 @@ export function ResourcePage() {
                         })
                       }
                       title={action.title}
-                      className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted transition-colors hover:bg-accent/[0.08] hover:text-accent"
+                      className="inline-flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-lg border border-line bg-canvas px-1 text-[11px] leading-tight font-medium text-muted transition-colors hover:border-line-strong hover:text-accent active:scale-[0.98] sm:h-8 sm:min-h-0 sm:flex-row sm:gap-1.5 sm:border-0 sm:bg-transparent sm:px-2.5 sm:text-xs"
                     >
-                      <Icon size={16} aria-hidden="true" />
-                      {action.label}
+                      <Icon size={16} className="shrink-0" aria-hidden="true" />
+                      <span className="max-w-full truncate">{action.label}</span>
                     </button>
                   );
                 })}
               </div>
 
-              <div
-                className="inline-flex gap-0.5 rounded-lg border border-line bg-surface p-0.5"
-                role="group"
-                aria-label="Mode d’affichage"
-              >
-                {VIEW_MODES.map((item) => {
-                  const Icon = item.icon;
-                  const active = mode === item.value;
-                  return (
-                    <button
-                      key={item.value}
-                      type="button"
-                      onClick={() => setMode(item.value)}
-                      aria-pressed={active}
-                      title={item.label}
-                      className={`inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors ${
-                        active
-                          ? 'bg-accent-soft text-accent-strong'
-                          : 'text-muted hover:text-fg'
-                      }`}
-                    >
-                      <Icon size={16} aria-hidden="true" />
-                      <span className="hidden sm:inline">{item.short}</span>
-                    </button>
-                  );
-                })}
-              </div>
+              <div className="flex w-full items-center gap-2 sm:w-auto">
+                <div
+                  className="inline-flex gap-0.5 rounded-lg border border-line bg-surface p-0.5"
+                  role="group"
+                  aria-label="Mode d’affichage"
+                >
+                  {VIEW_MODES.map((item) => {
+                    const Icon = item.icon;
+                    const active = mode === item.value;
+                    return (
+                      <button
+                        key={item.value}
+                        type="button"
+                        onClick={() => setMode(item.value)}
+                        aria-pressed={active}
+                        title={item.label}
+                        className={`h-11 items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors lg:h-7 lg:px-2.5 ${
+                          item.value === 'split' ? 'hidden lg:inline-flex' : 'inline-flex'
+                        } ${
+                          active
+                            ? 'bg-accent-soft text-accent-strong'
+                            : 'text-muted hover:text-fg'
+                        }`}
+                      >
+                        <Icon size={16} aria-hidden="true" />
+                        <span>{item.short}</span>
+                      </button>
+                    );
+                  })}
+                </div>
 
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => ui.openResourceEditModal(resource.id)}
-              >
-                <Pencil size={16} aria-hidden="true" />
-                Modifier
-              </button>
-              <ActionMenu
-                label={`Actions pour ${resource.title}`}
-                items={[
-                  {
-                    label: 'Supprimer',
-                    icon: Trash2,
-                    danger: true,
-                    onSelect: () => actions.confirmDeleteResource(resource),
-                  },
-                ]}
-              />
+                <button
+                  type="button"
+                  className="btn btn-sm ml-auto w-11 sm:ml-0 sm:w-auto"
+                  onClick={() => ui.openResourceEditModal(resource.id)}
+                  aria-label="Modifier la ressource"
+                  title="Modifier"
+                >
+                  <Pencil size={16} aria-hidden="true" />
+                  <span className="hidden sm:inline">Modifier</span>
+                </button>
+                <ActionMenu
+                  label={`Actions pour ${resource.title}`}
+                  items={[
+                    {
+                      label: 'Supprimer',
+                      icon: Trash2,
+                      danger: true,
+                      onSelect: () => actions.confirmDeleteResource(resource),
+                    },
+                  ]}
+                />
+              </div>
             </div>
           </div>
         </div>
@@ -999,7 +1005,7 @@ export function ResourcePage() {
                       type="button"
                       onClick={handleTranscribe}
                       disabled={transcribeBusy || transcriptionPending}
-                      className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-line px-2.5 text-xs font-medium text-muted transition-colors hover:border-accent hover:text-accent disabled:opacity-50"
+                      className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg border border-line px-3 text-xs font-medium text-muted transition-colors hover:border-accent hover:text-accent disabled:opacity-50 sm:h-8 sm:px-2.5"
                       title={
                         rawHasContent
                           ? 'Relancer la transcription IA de la photo'
@@ -1015,7 +1021,7 @@ export function ResourcePage() {
                   ) : (
                     <Link
                       to="/settings"
-                      className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-line px-2.5 text-xs font-medium text-muted transition-colors hover:border-accent hover:text-accent"
+                      className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg border border-line px-3 text-xs font-medium text-muted transition-colors hover:border-accent hover:text-accent sm:h-8 sm:px-2.5"
                       title="Configurer un modèle vision dans Paramètres IA"
                       aria-label="Configurer un modèle vision dans Paramètres IA"
                     >
@@ -1037,7 +1043,7 @@ export function ResourcePage() {
                       type="button"
                       onClick={handleFormat}
                       disabled={formatBusy}
-                      className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-line px-2.5 text-xs font-medium text-muted transition-colors hover:border-accent hover:text-accent disabled:opacity-50"
+                      className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg border border-line px-3 text-xs font-medium text-muted transition-colors hover:border-accent hover:text-accent disabled:opacity-50 sm:h-8 sm:px-2.5"
                       title={
                         hasFormatted
                           ? 'Relancer la mise en forme IA de ce texte'
@@ -1077,7 +1083,7 @@ export function ResourcePage() {
                   <button
                     type="button"
                     onClick={handleCopy}
-                    className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-line px-2.5 text-xs font-medium text-muted transition-colors hover:border-accent hover:text-accent"
+                    className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg border border-line px-3 text-xs font-medium text-muted transition-colors hover:border-accent hover:text-accent sm:h-8 sm:px-2.5"
                     title={
                       hasFormatted
                         ? 'Copier le Markdown mis en forme'

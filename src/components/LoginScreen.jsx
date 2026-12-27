@@ -45,16 +45,16 @@ export function LoginScreen({ onLogin }) {
   };
 
   return (
-    <div className="relative flex min-h-full items-center justify-center bg-canvas px-4 py-10">
-      <div className="absolute top-3 right-3">
+    <div className="relative flex min-h-dvh items-center justify-center bg-canvas px-4 py-8">
+      <div className="topbar-safe absolute top-3 right-3">
         <ThemeToggle />
       </div>
       <main className="w-full max-w-sm">
-        <div className="mb-7 flex flex-col items-center text-center">
+        <div className="mb-6 flex flex-col items-center text-center">
           <BrandMark className="h-8 w-8 shrink-0 text-accent" />
           <p className="mt-3 font-display text-2xl leading-none font-medium text-fg">StudyAI</p>
           <p className="kicker mt-4">Accès privé</p>
-          <h1 className="mt-2 font-display text-3xl leading-tight font-medium text-fg">
+          <h1 className="mt-2 font-display text-2xl leading-tight font-medium text-fg sm:text-3xl">
             Entrez votre code d’accès
           </h1>
           <p className="mt-2.5 text-sm leading-relaxed text-muted">
@@ -62,7 +62,7 @@ export function LoginScreen({ onLogin }) {
           </p>
         </div>
 
-        <form onSubmit={submit} className="panel px-5 py-5" noValidate>
+        <form onSubmit={submit} className="panel px-4 py-5 sm:px-5" noValidate>
           <label htmlFor="access-code" className="text-dense font-medium text-fg">
             Code d’accès
           </label>
@@ -76,7 +76,7 @@ export function LoginScreen({ onLogin }) {
                 setCode(event.target.value);
                 if (error) setError('');
               }}
-              className="field pr-11"
+              className="field pr-12"
               autoComplete="current-password"
               autoCapitalize="none"
               autoCorrect="off"
@@ -90,7 +90,7 @@ export function LoginScreen({ onLogin }) {
             <button
               type="button"
               onClick={() => setVisible((previous) => !previous)}
-              className="absolute top-1/2 right-1.5 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-dim transition-colors hover:bg-raised hover:text-fg"
+              className="absolute top-1/2 right-1 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg text-dim transition-colors hover:bg-raised hover:text-fg sm:h-9 sm:w-9"
               aria-label={visible ? 'Masquer le code' : 'Afficher le code'}
               aria-pressed={visible}
               title={visible ? 'Masquer le code' : 'Afficher le code'}
@@ -125,7 +125,7 @@ export function LoginScreen({ onLogin }) {
 /** Écran d'attente pendant la vérification de la session. */
 export function AuthLoadingScreen() {
   return (
-    <div className="flex min-h-full flex-col items-center justify-center gap-3 bg-canvas px-4">
+    <div className="flex min-h-dvh flex-col items-center justify-center gap-3 bg-canvas px-4">
       <BrandMark className="h-7 w-7 shrink-0 text-accent" />
       <p className="text-sm text-muted" role="status">
         Vérification de la session…
@@ -137,7 +137,7 @@ export function AuthLoadingScreen() {
 /** Écran d'erreur si le serveur ne répond pas au démarrage. */
 export function AuthErrorScreen({ message, onRetry }) {
   return (
-    <div className="flex min-h-full items-center justify-center bg-canvas px-4">
+    <div className="flex min-h-dvh items-center justify-center bg-canvas px-4">
       <div className="panel w-full max-w-sm px-5 py-5 text-center">
         <BrandMark className="mx-auto h-7 w-7 shrink-0 text-accent" />
         <h1 className="mt-3 font-display text-2xl leading-tight font-medium text-fg">Serveur injoignable</h1>
