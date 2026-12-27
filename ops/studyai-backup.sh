@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# StudyAI — sauvegarde quotidienne vers Google Drive (rclone).
+# StudyAI — sauvegarde quotidienne vers Google Drive (rclone, chiffrée côté client par rclone crypt).
 # Contenu d'une sauvegarde : app.db (VACUUM INTO, clés API retirées), uploads.tar.gz, manifest.json, SHA256SUMS.
 # Rétention : 14 sauvegardes quotidiennes + 1 par mois sur 6 mois (locale et distante).
+# Le remote par défaut `gdrive-crypt:` chiffre noms et contenus ; le dossier Drive ne voit que du base32/octets chiffrés.
 set -euo pipefail
 
 BASE="${STUDYAI_BASE:-/home/valen/studyai}"
@@ -9,9 +10,22 @@ DATA_DIR="${STUDYAI_DATA_DIR:-/home/valen/studyai-data}"
 BACKUPS="${STUDYAI_BACKUP_DIR:-/home/valen/studyai-backups}"
 NODE="$BASE/bin/node"
 RCLONE="$BASE/bin/rclone"
-REMOTE="${STUDYAI_RCLONE_REMOTE:-gdrive:StudyAI/backups}"
+REMOTE="${STUDYAI_RCLONE_REMOTE:-gdrive-crypt:}"
 PRUNE_SCRIPT="${STUDYAI_PRUNE_SCRIPT:-/home/valen/studyai/bin/prune-backups.mjs}"
 LOCK="$BACKUPS/.backup.lock"
+
+# Construit une cible distante à partir de `REMOTE` : accepte un remote racine
+# (`gdrive-crypt:`) comme un remote suivi d'un dossier (`gdrive:StudyAI/backups`).
+remote_path() {
+  local suffix="${1:-}"
+  if [ -z "$suffix" ]; then
+    printf '%s\n' "$REMOTE"
+  elif [ "${REMOTE%:}" != "$REMOTE" ]; then
+    printf '%s%s\n' "$REMOTE" "$suffix"
+  else
+    printf '%s/%s\n' "${REMOTE%/}" "$suffix"
+  fi
+}
 
 export PATH="$BASE/bin:/usr/local/bin:/usr/bin:/bin"
 export HOME="${HOME:-/home/valen}"
@@ -131,6 +145,7 @@ cat > "$DIR/manifest.json" <<EOF
   "release": "$RELEASE",
   "database": "app.db",
   "uploads": "uploads.tar.gz",
+  "encryption": "rclone crypt (chiffrement côté client avant envoi)",
   "note": "Les clés API des providers IA ont été retirées de app.db."
 }
 EOF
@@ -143,13 +158,15 @@ LOCAL_READY=1
 trap - EXIT
 log "sauvegarde locale prête : $DIR ($(du -sh "$DIR" | cut -f1))"
 
-# 4) Envoi vers Google Drive (dossier dédié par sauvegarde, puis vérification).
+# 4) Envoi vers Google Drive (dossier dédié par sauvegarde, chiffré côté client, puis vérification).
 # Le client OAuth partagé de rclone peut renvoyer un 403 de quota par minute (transitoire) :
 # on réessaie avec un délai croissant avant d'abandonner (la sauvegarde locale reste alors seule).
+TARGET="$(remote_path "$TS")"
+
 upload_with_retry() {
   local attempt=1 max=4 delay=15
   while true; do
-    if "$RCLONE" copy "$DIR" "$REMOTE/$TS" \
+    if "$RCLONE" copy "$DIR" "$TARGET" \
       --transfers 2 --checkers 2 --retries 3 --low-level-retries 5 --log-level ERROR; then
       return 0
     fi
@@ -166,7 +183,7 @@ upload_with_retry() {
 check_with_retry() {
   local attempt=1 max=3 delay=10
   while true; do
-    if "$RCLONE" check "$DIR" "$REMOTE/$TS" --log-level ERROR; then
+    if "$RCLONE" check "$DIR" "$TARGET" --log-level ERROR; then
       return 0
     fi
     if [ "$attempt" -ge "$max" ]; then
@@ -187,11 +204,12 @@ if ! check_with_retry; then
   log "échec de la vérification distante de $TS"
   exit 1
 fi
-log "sauvegarde envoyée et vérifiée : $REMOTE/$TS"
+log "sauvegarde envoyée et vérifiée : $TARGET"
 
 # 5) Rétention locale et distante (la sauvegarde qui vient d'être créée est toujours conservée).
 if [ -f "$PRUNE_SCRIPT" ]; then
-  REMOTE_LIST="$("$RCLONE" lsf --dirs-only "$REMOTE/" 2>/dev/null | sed 's#/$##' || true)"
+  REMOTE_ROOT="$(remote_path '')"
+  REMOTE_LIST="$("$RCLONE" lsf --dirs-only "$REMOTE_ROOT" 2>/dev/null | sed 's#/$##' || true)"
   DELETE_LIST="$(printf '%s\n' "$REMOTE_LIST" | "$NODE" "$PRUNE_SCRIPT" "$TODAY" || true)"
   if [ -n "$DELETE_LIST" ]; then
     while IFS= read -r name; do
@@ -200,7 +218,7 @@ if [ -f "$PRUNE_SCRIPT" ]; then
       if [ -d "$BACKUPS/$name" ]; then
         rm -rf "${BACKUPS:?}/$name"
       fi
-      if "$RCLONE" purge "$REMOTE/$name" --log-level ERROR; then
+      if "$RCLONE" purge "$(remote_path "$name")" --log-level ERROR; then
         log "rétention : $name supprimée (locale et distante)"
       else
         log "rétention : échec de suppression distante de $name"

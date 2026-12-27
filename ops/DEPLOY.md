@@ -27,7 +27,8 @@ Internet / Android (PWA)
 | Secrets | `/home/valen/studyai-secrets/studyai.env` (chmod 600, `valen:valen`) |
 | Sauvegardes locales | `/home/valen/studyai-backups/<AAAA-MM-JJ_HHMMSS>/` |
 | Sauvegardes pré-bascule | `/home/valen/studyai/backups/pre-update/` (5 conservées) |
-| rclone + remote | `/home/valen/studyai/bin/rclone`, `/home/valen/.config/rclone/rclone.conf` (600), remote `gdrive`, dossier `gdrive:StudyAI/backups` |
+| rclone + remotes | `/home/valen/studyai/bin/rclone`, `/home/valen/.config/rclone/rclone.conf` (600), remote `gdrive` (OAuth utilisateur) et remote `gdrive-crypt` (chiffrement côté client par-dessus `gdrive:StudyAI/backups`) |
+| Mot de passe de chiffrement | `/home/valen/studyai-secrets/rclone-crypt.txt` (600, `password` + `salt`) — copie hors Pi obligatoire |
 
 Le Node système (v20) n'est pas touché : StudyAI tourne avec Node v24.24.0 (requis pour `node:sqlite` et `--test` avec glob). Les services existants (bots, nginx, playit, OctoPrint, caméra) ne sont pas modifiés.
 
@@ -102,12 +103,12 @@ Pour débloquer un SHA fautif sans nouveau commit : `rm /home/valen/studyai/depl
 2. **Scrub des clés API** : dans la copie uniquement, les champs `apiKey`, `token`, `secret`, `password`, `accessToken`, `refreshToken` du réglage `settings.ai` sont vidés, puis `VACUUM` et `PRAGMA integrity_check`. La base de production n'est pas modifiée.
 3. Archive `uploads.tar.gz` des fichiers importés.
 4. `manifest.json` (date, hôte, release active) et `SHA256SUMS`.
-5. `rclone copy` vers `gdrive:StudyAI/backups/<horodatage>/` puis `rclone check`. En cas de quota/erreur réseau transitoire (le client OAuth partagé de rclone peut renvoyer un 403 par minute), le script réessaie 4 fois avec des pauses croissantes (15 s, 30 s, 60 s) et conserve la sauvegarde locale en cas d'échec définitif.
+5. `rclone copy` vers `gdrive-crypt:<horodatage>/` (remote `crypt` : noms et contenus chiffrés côté client avant de quitter le Pi) puis `rclone check`. En cas de quota/erreur réseau transitoire, le script réessaie 4 fois avec des pauses croissantes (15 s, 30 s, 60 s) et conserve la sauvegarde locale en cas d'échec définitif.
 6. Rétention locale et distante (`ops/prune-backups.mjs`) : la dernière sauvegarde de chacun des 14 jours les plus récents + la plus récente de chacun des 6 derniers mois calendaires. Une liste vide ou illisible ne supprime rien.
 
 > **Client OAuth rclone** : le remote `gdrive` utilise actuellement le `client_id` partagé de rclone, qui sera fortement limité à partir du 1er avril 2027. Créez un client OAuth « Desktop app » dans Google Cloud Console et renseignez `client_id` / `client_secret` dans `rclone config` (remote `gdrive`) avant cette date, puis relancez `rclone about gdrive:` pour vérifier.
 
-> **Chiffrement** : les sauvegardes sont actuellement en clair dans le Drive de l'utilisateur (dossier privé). Pour chiffrer côté client, configurer un remote `rclone crypt` par-dessus `gdrive:StudyAI/crypt` et pointer `STUDYAI_RCLONE_REMOTE` sur ce remote (non activé par défaut).
+> **Chiffrement** : les sauvegardes Drive passent par `gdrive-crypt`, un remote `rclone crypt` (chiffrement côté client, noms de fichiers et de dossiers compris) pointant sur `gdrive:StudyAI/backups`. Le mot de passe et le sel sont stockés dans `/home/valen/studyai-secrets/rclone-crypt.txt` (600) et **doivent être conservés hors du Pi** (gestionnaire de mots de passe) : sans eux, les sauvegardes Drive sont irrécupérables. Une copie en clair antérieure est archivée dans `gdrive:StudyAI/backups-plaintext-archive/` en attendant sa suppression.
 
 Vérifier une sauvegarde :
 
@@ -115,8 +116,10 @@ Vérifier une sauvegarde :
 ls -la /home/valen/studyai-backups/
 D=$(ls -1 /home/valen/studyai-backups/ | grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{6}$' | sort | tail -n 1)
 (cd "/home/valen/studyai-backups/$D" && sha256sum -c SHA256SUMS)
-/home/valen/studyai/bin/rclone ls "gdrive:StudyAI/backups/$D"
+/home/valen/studyai/bin/rclone ls "gdrive-crypt:$D"
 ```
+
+Pour vérifier que Drive ne voit que du chiffré : `rclone lsf -R gdrive:StudyAI/backups/` (noms base32 illisibles). Pour un contrôle de contenu bout en bout : copier `gdrive-crypt:<horodatage>` vers un dossier temporaire, puis `sha256sum -c SHA256SUMS`.
 
 ## Restauration
 
@@ -140,13 +143,15 @@ Depuis Google Drive (si le Pi ou le disque a été perdu) :
 
 ```bash
 R=/home/valen/studyai/bin/rclone
-$R lsf "gdrive:StudyAI/backups/" | sort | tail -n 1        # choisir l'horodatage
+$R lsf "gdrive-crypt:" | sort | tail -n 1        # choisir l'horodatage
 TS=AAAA-MM-JJ_HHMMSS
 mkdir -p /tmp/studyai-restore
-$R copy "gdrive:StudyAI/backups/$TS" /tmp/studyai-restore
+$R copy "gdrive-crypt:$TS" /tmp/studyai-restore
 (cd /tmp/studyai-restore && sha256sum -c SHA256SUMS)
 # puis même procédure que ci-dessus avec D=/tmp/studyai-restore
 ```
+
+Sur une machine neuve sans le Pi : configurer un remote `gdrive` (OAuth), recréer `gdrive-crypt` avec le même `password`/`salt` (relire `/home/valen/studyai-secrets/rclone-crypt.txt` ou sa copie hors Pi, `rclone obscure` pour chaque valeur), puis lancer les commandes ci-dessus. Sans le mot de passe et le sel, les fichiers Drive sont indéchiffrables : cette copie hors Pi est indispensable.
 
 Vérifications post-restauration : `curl http://127.0.0.1:8790/api/health` (`database: ok`), connexion avec le code d'accès, matières/chapitres/ressources visibles, fichiers importés servis (page ressource), puis ressaisie des clés Gemini/DeepSeek dans Paramètres IA et test de connexion.
 
@@ -162,7 +167,7 @@ Le service `playit.service` existant du Pi ne doit pas être modifié. Pour expo
 
 1. Créer l'arborescence : `/home/valen/studyai/{releases,runtime,bin,tools,deploy}`, `/home/valen/studyai-data`, `/home/valen/studyai-backups`, `/home/valen/studyai-secrets`.
 2. Installer rclone arm64 dans `studyai/bin/rclone`, Node v24.24.0 arm64 dans `studyai/runtime/` (liens `bin/node`, `bin/npm`, `bin/npx`).
-3. Configurer le remote rclone `gdrive` (scope `drive`, token OAuth de l'utilisateur) et créer `gdrive:StudyAI/backups`.
+3. Configurer les remotes rclone `gdrive` (scope `drive`, token OAuth de l'utilisateur) et `gdrive-crypt` (`crypt` sur `gdrive:StudyAI/backups`, `filename_encryption=standard`, `directory_name_encryption=true`, `password` et `password2` issus de `rclone-crypt.txt`).
 4. Déposer `app.db` et `uploads/` dans `/home/valen/studyai-data/`.
 5. Générer le hash du code d'accès et le secret de session, écrire `studyai.env` (chmod 600, valeurs entre guillemets simples).
 6. Cloner `https://github.com/ZyloshCraft/studyai.git` dans `deploy/repo`, extraire `origin/main` dans `releases/<sha>`, `npm ci && npm test && npm run build`, pointer `current` dessus.
