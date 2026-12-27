@@ -1,21 +1,39 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
 const STORAGE_KEY = 'studyai.theme';
-const THEME_COLORS = { light: '#f5f7fb', dark: '#0b1220' };
+const SYSTEM_QUERY = '(prefers-color-scheme: dark)';
+// Couleurs de la barre navigateur : alignées sur le canvas papier clair et sombre.
+const THEME_COLORS = { light: '#f7f4ee', dark: '#161513' };
+export const THEMES = ['light', 'dark', 'system'];
+
+function normalizeTheme(value) {
+  return value === 'dark' || value === 'system' ? value : 'light';
+}
+
+function systemPrefersDark() {
+  try {
+    return (
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia(SYSTEM_QUERY).matches
+    );
+  } catch {
+    return false;
+  }
+}
 
 /** Lit le thème enregistré ; retombe sur le thème clair si le stockage est indisponible. */
 function readStoredTheme() {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    return raw === 'dark' ? 'dark' : 'light';
+    return normalizeTheme(window.localStorage.getItem(STORAGE_KEY));
   } catch {
     return 'light';
   }
 }
 
-/** Applique le thème au document : classe `dark` sur <html> et couleur de barre navigateur. */
-function applyTheme(theme) {
-  const dark = theme === 'dark';
+/** Applique le thème résolu au document : classe `dark` sur <html> et couleur de barre navigateur. */
+function applyTheme(theme, prefersDark) {
+  const dark = theme === 'dark' || (theme === 'system' && prefersDark);
   document.documentElement.classList.toggle('dark', dark);
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', dark ? THEME_COLORS.dark : THEME_COLORS.light);
@@ -24,39 +42,64 @@ function applyTheme(theme) {
 const ThemeContext = createContext(null);
 
 /**
- * Fournit le thème clair/sombre de l'interface.
- * Par défaut : clair. Le choix est mémorisé dans localStorage et synchronisé entre onglets.
+ * Fournit le thème de l'interface : clair (défaut), sombre ou système.
+ * Le choix est mémorisé dans localStorage et synchronisé entre onglets ;
+ * en mode système, les changements de préférence de l'appareil sont suivis en direct.
  */
 export function ThemeProvider({ children }) {
-  const [theme, setTheme] = useState(readStoredTheme);
+  const [theme, setThemeState] = useState(readStoredTheme);
+  const [prefersDark, setPrefersDark] = useState(systemPrefersDark);
+
+  // Suit la préférence système, même si le thème choisi est clair/sombre (bascule instantanée si on passe en Système).
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined;
+    const mql = window.matchMedia(SYSTEM_QUERY);
+    const onChange = () => setPrefersDark(mql.matches);
+    onChange();
+    if (typeof mql.addEventListener === 'function') {
+      mql.addEventListener('change', onChange);
+      return () => mql.removeEventListener('change', onChange);
+    }
+    mql.addListener(onChange);
+    return () => mql.removeListener(onChange);
+  }, []);
+
+  const setTheme = useCallback((value) => {
+    setThemeState(normalizeTheme(value));
+  }, []);
 
   useEffect(() => {
-    applyTheme(theme);
+    applyTheme(theme, prefersDark);
     try {
       window.localStorage.setItem(STORAGE_KEY, theme);
     } catch {
       // Stockage indisponible (navigation privée stricte) : le thème reste actif pour la session.
     }
-  }, [theme]);
+  }, [theme, prefersDark]);
 
   // Un changement dans un autre onglet met à jour celui-ci.
   useEffect(() => {
     const onStorage = (event) => {
       if (event.key !== STORAGE_KEY) return;
-      const next = event.newValue === 'dark' ? 'dark' : 'light';
-      setTheme((previous) => (previous === next ? previous : next));
+      const next = normalizeTheme(event.newValue);
+      setThemeState((previous) => (previous === next ? previous : next));
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
   }, []);
 
+  const isDark = theme === 'dark' || (theme === 'system' && prefersDark);
+
   const toggleTheme = useCallback(() => {
-    setTheme((previous) => (previous === 'dark' ? 'light' : 'dark'));
+    setThemeState((previous) => {
+      const currentlyDark = previous === 'dark' || (previous === 'system' && systemPrefersDark());
+      return currentlyDark ? 'light' : 'dark';
+    });
   }, []);
 
   const value = useMemo(
-    () => ({ theme, isDark: theme === 'dark', setTheme, toggleTheme }),
-    [theme, toggleTheme],
+    () => ({ theme, isDark, setTheme, toggleTheme }),
+    [theme, isDark, setTheme, toggleTheme],
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

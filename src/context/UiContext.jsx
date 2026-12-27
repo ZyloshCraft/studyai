@@ -2,9 +2,27 @@ import { createContext, useCallback, useContext, useMemo, useRef, useState } fro
 import { PRACTICE_TABS } from '../lib/practice.js';
 
 const UiContext = createContext(null);
+const LAST_PRACTICE_TAB_KEY = 'studyai.practice.lastTab';
 
 function normalizeTab(tab) {
   return PRACTICE_TABS.some((item) => item.id === tab) ? tab : 'quiz';
+}
+
+function readLastPracticeTab() {
+  try {
+    const raw = window.localStorage.getItem(LAST_PRACTICE_TAB_KEY);
+    return normalizeTab(raw);
+  } catch {
+    return 'quiz';
+  }
+}
+
+function writeLastPracticeTab(tab) {
+  try {
+    window.localStorage.setItem(LAST_PRACTICE_TAB_KEY, tab);
+  } catch {
+    // Stockage indisponible : le dernier onglet reste retenu pour la session en cours.
+  }
 }
 
 function normalizePositiveId(value) {
@@ -14,7 +32,8 @@ function normalizePositiveId(value) {
 
 /**
  * État global des surfaces : modales CRUD, import, confirmation,
- * palette de commandes, tiroir de navigation mobile et panneau d’entraînement.
+ * palette de commandes, tiroir de navigation mobile, panneau d’entraînement,
+ * mode concentration de la révision et pile des retours internes.
  */
 export function UiProvider({ children }) {
   const [modal, setModal] = useState(null);
@@ -22,7 +41,9 @@ export function UiProvider({ children }) {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [practice, setPractice] = useState(null);
+  const [reviewFocus, setReviewFocusState] = useState(false);
   const practiceSeq = useRef(0);
+  const backHandlers = useRef([]);
 
   const openSubjectModal = useCallback((subject = null) => {
     setModal({ type: 'subject', mode: subject ? 'edit' : 'create', subject });
@@ -51,13 +72,15 @@ export function UiProvider({ children }) {
 
   /**
    * Ouvre le panneau d’entraînement sur un onglet du chapitre.
+   * Sans `tab` explicite, reprend le dernier onglet utilisé (QCM par défaut).
    * `resourceIds` absent → toutes les ressources du chapitre sont pré-cochées ;
    * `resourceId` seul pré-coche et pré-porte l’entraînement sur cette ressource.
    */
   const openPractice = useCallback((options = {}) => {
     const chapterId = normalizePositiveId(options?.chapterId);
     if (!chapterId) return;
-    const tab = normalizeTab(options?.tab);
+    const hasExplicitTab = options?.tab !== undefined && options?.tab !== null;
+    const tab = hasExplicitTab ? normalizeTab(options.tab) : readLastPracticeTab();
     const resourceId = normalizePositiveId(options?.resourceId);
     let resourceIds = null;
     if (Array.isArray(options?.resourceIds)) {
@@ -78,10 +101,35 @@ export function UiProvider({ children }) {
 
   const setPracticeTab = useCallback((tab) => {
     if (!PRACTICE_TABS.some((item) => item.id === tab)) return;
+    writeLastPracticeTab(tab);
     setPractice((previous) => (previous ? { ...previous, tab } : previous));
   }, []);
 
   const closePractice = useCallback(() => setPractice(null), []);
+
+  const setReviewFocus = useCallback((value) => {
+    setReviewFocusState(Boolean(value));
+  }, []);
+
+  /**
+   * Enregistre un gestionnaire de retour interne (ex. sortie d’une session de révision).
+   * Renvoie la fonction de désinscription à appeler au démontage.
+   */
+  const registerBackHandler = useCallback((handler) => {
+    if (typeof handler !== 'function') return () => {};
+    backHandlers.current = [...backHandlers.current, handler];
+    return () => {
+      backHandlers.current = backHandlers.current.filter((item) => item !== handler);
+    };
+  }, []);
+
+  /** Consomme le dernier gestionnaire de retour enregistré ; renvoie false si aucun ne s’applique. */
+  const runBack = useCallback(() => {
+    const handler = backHandlers.current[backHandlers.current.length - 1];
+    if (!handler) return false;
+    handler();
+    return true;
+  }, []);
 
   const value = useMemo(
     () => ({
@@ -91,6 +139,7 @@ export function UiProvider({ children }) {
       sidebarOpen,
       setSidebarOpen,
       practice,
+      reviewFocus,
       openSubjectModal,
       openChapterModal,
       openResourceEditModal,
@@ -104,6 +153,9 @@ export function UiProvider({ children }) {
       openPractice,
       setPracticeTab,
       closePractice,
+      setReviewFocus,
+      registerBackHandler,
+      runBack,
     }),
     [
       modal,
@@ -111,6 +163,7 @@ export function UiProvider({ children }) {
       paletteOpen,
       sidebarOpen,
       practice,
+      reviewFocus,
       openSubjectModal,
       openChapterModal,
       openResourceEditModal,
@@ -124,6 +177,9 @@ export function UiProvider({ children }) {
       openPractice,
       setPracticeTab,
       closePractice,
+      setReviewFocus,
+      registerBackHandler,
+      runBack,
     ],
   );
 

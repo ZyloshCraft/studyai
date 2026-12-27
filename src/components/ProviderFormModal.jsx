@@ -163,7 +163,7 @@ export function ProviderFormModal({ mode, provider, onClose, onDone }) {
   return (
     <Modal
       title={isEdit ? 'Modifier le provider' : 'Ajouter un provider IA'}
-      kicker="Paramètres IA"
+      kicker="Réglages IA"
       size="md"
       onClose={onClose}
       busy={busy}

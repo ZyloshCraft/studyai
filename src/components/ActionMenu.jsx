@@ -7,7 +7,14 @@ import { MoreHorizontal } from 'lucide-react';
  * Fermeture au clic extérieur, à Échap et au redimensionnement ; navigation clavier
  * (flèches, Début, Fin) dans la liste d'actions.
  */
-export function ActionMenu({ items = [], label = 'Plus d’actions', align = 'right', triggerClassName = '' }) {
+export function ActionMenu({
+  items = [],
+  label = 'Plus d’actions',
+  align = 'right',
+  triggerClassName = '',
+  icon: TriggerIcon = MoreHorizontal,
+  menuClassName = '',
+}) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
   const triggerRef = useRef(null);
@@ -93,7 +100,7 @@ export function ActionMenu({ items = [], label = 'Plus d’actions', align = 'ri
         aria-label={label}
         title={label}
       >
-        <MoreHorizontal size={16} aria-hidden="true" />
+        <TriggerIcon size={16} aria-hidden="true" />
       </button>
 
       {open ? (
@@ -103,9 +110,9 @@ export function ActionMenu({ items = [], label = 'Plus d’actions', align = 'ri
           role="menu"
           aria-label={label}
           onKeyDown={handleMenuKeyDown}
-          className={`anim-fade absolute top-full z-30 mt-1 w-48 rounded-xl border border-line bg-panel p-1 shadow-lg ${
+          className={`anim-fade absolute top-full z-30 mt-1 w-max min-w-44 max-w-[min(20rem,calc(100vw-2rem))] rounded-xl border border-line bg-panel p-1 shadow-lg ${
             align === 'left' ? 'left-0' : 'right-0'
-          }`}
+          } ${menuClassName}`}
         >
           {items.map((item, index) => {
             const Icon = item.icon;

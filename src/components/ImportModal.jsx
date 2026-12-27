@@ -163,7 +163,7 @@ export function ImportModal({ chapterId: defaultChapterId = null }) {
       } else if (importedImage && created.transcriptionStatus === 'none' && !visionReady) {
         toast.warning(
           'Photo importée sans transcription',
-          'Aucun modèle vision n’est prêt : ajoutez-en un dans Paramètres IA, puis lancez la transcription depuis la ressource.',
+          'Aucun modèle vision n’est prêt : ajoutez-en un dans Réglages › IA, puis lancez la transcription depuis la ressource.',
         );
       } else if (created.formatStatus === 'pending' && created.charCount > 0) {
         toast.info(

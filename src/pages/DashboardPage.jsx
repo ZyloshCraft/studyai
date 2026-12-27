@@ -1,384 +1,275 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
-  BookOpen,
-  ChevronDown,
-  ChevronUp,
-  Code2,
-  Eye,
+  ChevronRight,
+  Flame,
   FolderPlus,
   Library,
-  Pencil,
+  Play,
   Plus,
-  Trash2,
+  Trophy,
   Upload,
 } from 'lucide-react';
 import { Link } from '../lib/router.jsx';
 import { api } from '../lib/api.js';
 import { useLibrary } from '../context/LibraryContext.jsx';
+import { useGamification } from '../context/GamificationContext.jsx';
 import { useUi } from '../context/UiContext.jsx';
-import { useLibraryActions } from '../hooks/useLibraryActions.js';
 import { LibraryFallback, PageContainer } from '../components/Page.jsx';
 import { EmptyState } from '../components/States.jsx';
 import { ActionMenu } from '../components/ActionMenu.jsx';
-import { MarkdownView } from '../components/MarkdownView.jsx';
-import { ReviewPlanCard } from '../components/ReviewPlanCard.jsx';
-import { resourceTypeIcon } from '../components/ResourceTypeBadge.jsx';
-import { flattenLibrary, libraryStats } from '../lib/library.js';
+import { RootHeader } from '../components/PageHeader.jsx';
+import { Modal } from '../components/Modal.jsx';
+import { resolveRecents, useRecents } from '../lib/recents.js';
 import { formatNumber, pluralize } from '../lib/format.js';
 
-const PREVIEW_CHARS = 700;
-
-function excerpt(text, max = PREVIEW_CHARS) {
-  const value = typeof text === 'string' ? text.replace(/\r\n/g, '\n').trim() : '';
-  if (!value) return '';
-  if (value.length <= max) return value;
-  const slice = value.slice(0, max);
-  const minimum = Math.floor(max * 0.55);
-  const breakAt = Math.max(slice.lastIndexOf('\n\n'), slice.lastIndexOf('\n'));
-  const cut = breakAt >= minimum ? slice.slice(0, breakAt) : slice;
-  return `${cut.trimEnd()}…`;
-}
-
-function ReaderPreview({ selected, version }) {
-  const [preview, setPreview] = useState(null);
-
-  useEffect(() => {
-    if (!selected) {
-      setPreview(null);
-      return undefined;
-    }
-    let cancelled = false;
-    api
-      .getResource(selected.id)
-      .then((resource) => {
-        if (cancelled) return;
-        setPreview({ id: selected.id, resource, subject: selected.subject, chapter: selected.chapter });
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setPreview((previous) => (previous?.id === selected.id ? previous : null));
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [selected, version]);
-
-  if (!preview?.resource) return null;
-
-  const { resource, subject, chapter } = preview;
-  const formatted =
-    resource.formatStatus === 'ready' && typeof resource.formattedContent === 'string' && resource.formattedContent.trim()
-      ? resource.formattedContent
-      : null;
-  const rendered = excerpt(formatted ?? resource.content);
-  const source = excerpt(resource.content);
-
-  return (
-    <section aria-label="Aperçu du lecteur" className="panel mt-8 hidden overflow-hidden lg:block">
-      <div className="flex flex-wrap items-end justify-between gap-3 px-5 pt-5 pb-4">
-        <div className="min-w-0">
-          <p className="kicker">
-            <BookOpen size={16} aria-hidden="true" />
-            Aperçu du lecteur
-          </p>
-          <h2 className="mt-1.5 truncate font-display text-2xl leading-tight font-medium text-fg">
-            {resource.title}
-          </h2>
-          <p className="mt-1 truncate text-xs text-muted">
-            {subject.name} · {chapter.title}
-            {formatted ? ' · version mise en forme' : ' · texte source'}
-          </p>
-        </div>
-        <Link to={`/resources/${resource.id}`} className="btn btn-sm shrink-0">
-          Ouvrir le lecteur
-          <ArrowRight size={16} aria-hidden="true" />
-        </Link>
-      </div>
-
-      <div className="grid border-t border-line lg:grid-cols-2">
-        <div className="border-b border-line lg:border-r lg:border-b-0">
-          <div className="flex items-center gap-2 border-b border-line bg-surface/60 px-4 py-2.5">
-            <Eye size={16} className="text-accent" aria-hidden="true" />
-            <span className="text-xs font-medium text-muted">Rendu</span>
-          </div>
-          <div className="h-72 overflow-hidden px-5 py-4">
-            {rendered ? (
-              <MarkdownView content={rendered} className="margin-rule prose-preview" />
-            ) : (
-              <p className="text-sm text-dim">Cette ressource ne contient pas de texte lisible.</p>
-            )}
-          </div>
-        </div>
-
-        <div>
-          <div className="flex items-center gap-2 border-b border-line bg-surface/60 px-4 py-2.5">
-            <Code2 size={16} className="text-accent" aria-hidden="true" />
-            <span className="text-xs font-medium text-muted">Source</span>
-          </div>
-          <div className="h-72 overflow-hidden px-5 py-4">
-            {source ? (
-              <pre className="font-mono text-xs leading-relaxed break-words whitespace-pre-wrap text-muted">
-                {source}
-              </pre>
-            ) : (
-              <p className="text-sm text-dim">Aucun texte source.</p>
-            )}
-          </div>
-        </div>
-      </div>
-    </section>
-  );
+function clampProgress(value) {
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric)) return 0;
+  return Math.min(1, Math.max(0, numeric));
 }
 
 export function DashboardPage() {
   const { subjects, status, version } = useLibrary();
+  const { summary: progress } = useGamification();
   const ui = useUi();
-  const actions = useLibraryActions();
+  const recents = useRecents();
+  const [dueCount, setDueCount] = useState(0);
+  const [progressOpen, setProgressOpen] = useState(false);
 
-  const stats = useMemo(() => libraryStats(subjects), [subjects]);
+  const lastRead = useMemo(() => {
+    const resolved = resolveRecents(recents, subjects);
+    return resolved[0] ?? null;
+  }, [recents, subjects]);
 
-  const { recent, previewSource } = useMemo(() => {
-    const { resources } = flattenLibrary(subjects);
-    const sorted = [...resources].sort(
-      (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
-    );
-    const readable = sorted.filter((resource) => (resource.charCount ?? 0) > 0);
-    const formatted = readable.find(
-      (resource) => resource.formatStatus === 'ready' && (resource.formattedCharCount ?? 0) > 0,
-    );
-    return {
-      recent: sorted.slice(0, 4),
-      previewSource: formatted ?? readable[0] ?? null,
+  // Ligne de révision : uniquement quand des questions sont réellement dues.
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .getReviewToday()
+      .then((data) => {
+        if (cancelled) return;
+        const count = Number(data?.summary?.dueCount);
+        setDueCount(Number.isFinite(count) && count > 0 ? count : 0);
+      })
+      .catch(() => {
+        if (!cancelled) setDueCount(0);
+      });
+    return () => {
+      cancelled = true;
     };
-  }, [subjects]);
+  }, [version]);
 
   if (subjects.length === 0 && (status === 'loading' || status === 'error')) {
     return <LibraryFallback />;
   }
 
-  const reorderingSubjects = actions.reordering === 'subjects';
+  const progressRatio = progress ? clampProgress(progress.progress) : 0;
 
   return (
-    <PageContainer innerClassName="max-w-7xl">
-      <header>
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="font-display text-2xl leading-tight font-medium text-fg sm:text-4xl">
-              Tableau de bord
-            </h1>
-            <p className="mt-1 text-sm leading-relaxed text-muted">
-              Vos cours et fiches, prêts à réviser.
-            </p>
-          </div>
-          <div className="flex w-full gap-2 sm:w-auto">
-            <button
-              type="button"
-              className="btn btn-primary flex-1 sm:flex-none"
-              onClick={() => ui.openImportModal()}
-            >
-              <Upload size={16} aria-hidden="true" />
-              Importer
-            </button>
-            <button
-              type="button"
-              className="btn btn-ghost flex-1 sm:flex-none"
-              onClick={() => ui.openSubjectModal()}
-            >
+    <PageContainer innerClassName="max-w-3xl">
+      <RootHeader
+        title="Accueil"
+        actions={
+          <ActionMenu
+            label="Ajouter"
+            icon={Plus}
+            items={[
+              {
+                id: 'import',
+                label: 'Importer un cours',
+                icon: Upload,
+                onSelect: () => ui.openImportModal(),
+              },
+              {
+                id: 'subject',
+                label: 'Nouvelle matière',
+                icon: FolderPlus,
+                onSelect: () => ui.openSubjectModal(),
+              },
+            ]}
+          />
+        }
+      />
+
+      {lastRead ? (
+        <section aria-label="Reprendre la lecture" className="mb-4">
+          <Link
+            to={`/resources/${lastRead.resourceId}`}
+            className="group flex items-center gap-3 rounded-xl border border-line bg-panel px-4 py-3.5 transition-colors hover:border-line-strong hover:bg-surface/60"
+          >
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
+              <Play size={16} aria-hidden="true" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-xs font-medium text-accent">Reprendre la lecture</span>
+              <span className="mt-0.5 block truncate font-display text-lg leading-snug font-medium text-fg group-hover:text-accent">
+                {lastRead.title}
+              </span>
+              <span className="mt-0.5 block truncate text-xs text-dim">
+                {lastRead.subject.name} · {lastRead.chapter.title}
+              </span>
+            </span>
+            <ChevronRight
+              size={18}
+              className="shrink-0 text-dim transition-colors group-hover:text-accent"
+              aria-hidden="true"
+            />
+          </Link>
+        </section>
+      ) : null}
+
+      {dueCount > 0 ? (
+        <Link
+          to="/review"
+          className="group mb-6 flex min-h-12 items-center justify-between gap-3 rounded-xl bg-accent-soft px-4 py-2.5 text-sm font-medium text-accent-strong transition-colors hover:bg-accent-soft/80"
+        >
+          <span className="min-w-0">
+            <span className="marker tabular-nums">{formatNumber(dueCount)}</span>{' '}
+            {dueCount > 1 ? 'questions à réviser' : 'question à réviser'}
+          </span>
+          <ArrowRight
+            size={16}
+            className="shrink-0 transition-transform group-hover:translate-x-0.5"
+            aria-hidden="true"
+          />
+        </Link>
+      ) : null}
+
+      <section aria-label="Matières" className="mt-8">
+        <h2 className="section-title mb-2">Matières</h2>
+
+        {subjects.length === 0 ? (
+          <EmptyState
+            icon={Library}
+            title="Commencez par une matière"
+            description="Créez une matière, ajoutez un chapitre, puis importez un cours, un exercice ou une fiche."
+          >
+            <button type="button" className="btn btn-primary" onClick={() => ui.openSubjectModal()}>
               <FolderPlus size={16} aria-hidden="true" />
               Nouvelle matière
             </button>
-          </div>
-        </div>
-
-        <p aria-label="Statistiques de la bibliothèque" className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-dim">
-          <span>
-            <span className="font-medium text-fg tabular-nums">{formatNumber(stats.subjects)}</span>{' '}
-            {stats.subjects > 1 ? 'matières' : 'matière'}
-          </span>
-          <span aria-hidden="true">·</span>
-          <span>
-            <span className="font-medium text-fg tabular-nums">{formatNumber(stats.chapters)}</span>{' '}
-            {stats.chapters > 1 ? 'chapitres' : 'chapitre'}
-          </span>
-          <span aria-hidden="true">·</span>
-          <span>
-            <span className="font-medium text-fg tabular-nums">{formatNumber(stats.resources)}</span>{' '}
-            {stats.resources > 1 ? 'ressources' : 'ressource'}
-          </span>
-        </p>
-      </header>
-
-      <ReviewPlanCard version={version} />
-
-      <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_19rem]">
-        <section aria-label="Matières">
-          <h2 className="mb-3 font-display text-2xl leading-snug font-medium text-fg">Matières</h2>
-
-          {subjects.length === 0 ? (
-            <EmptyState
-              icon={Library}
-              title="Commencez par une matière"
-              description="Créez une matière, ajoutez un chapitre, puis importez un cours, un exercice ou une fiche."
-            >
-              <button type="button" className="btn btn-primary" onClick={() => ui.openSubjectModal()}>
-                <FolderPlus size={16} aria-hidden="true" />
-                Nouvelle matière
-              </button>
-            </EmptyState>
-          ) : (
-            <ul className="space-y-3">
-              {subjects.map((subject, index) => {
-                const chapters = subject.chapters ?? [];
-                const resourceCount = chapters.reduce(
-                  (total, chapter) => total + (chapter.resources?.length ?? 0),
-                  0,
-                );
-                return (
-                  <li key={subject.id} className="panel">
-                    <div className="flex items-center gap-2 px-4 py-3">
-                      <div className="min-w-0 flex-1">
-                        <Link
-                          to={`/subjects/${subject.id}`}
-                          className="block truncate py-0.5 font-display text-lg leading-snug font-medium text-fg transition-colors hover:text-accent"
-                          title={subject.name}
-                        >
-                          {subject.name}
-                        </Link>
-                        <p className="mt-0.5 text-xs text-dim">
-                          {pluralize(chapters.length, 'chapitre')} · {pluralize(resourceCount, 'ressource')}
-                        </p>
-                      </div>
-                      {chapters.length > 0 ? (
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          onClick={() => ui.openChapterModal({ subjectId: subject.id })}
-                          title={`Nouveau chapitre dans ${subject.name}`}
-                        >
-                          <Plus size={16} aria-hidden="true" />
-                          Chapitre
-                        </button>
-                      ) : null}
-                      <ActionMenu
-                        label={`Actions pour ${subject.name}`}
-                        items={[
-                          {
-                            label: 'Renommer',
-                            icon: Pencil,
-                            onSelect: () => ui.openSubjectModal(subject),
-                          },
-                          {
-                            label: 'Monter',
-                            icon: ChevronUp,
-                            disabled: index === 0 || reorderingSubjects,
-                            onSelect: () => actions.reorderSubjects(index, -1),
-                          },
-                          {
-                            label: 'Descendre',
-                            icon: ChevronDown,
-                            disabled: index === subjects.length - 1 || reorderingSubjects,
-                            onSelect: () => actions.reorderSubjects(index, 1),
-                          },
-                          {
-                            label: 'Supprimer',
-                            icon: Trash2,
-                            danger: true,
-                            onSelect: () => actions.confirmDeleteSubject(subject),
-                          },
-                        ]}
-                      />
-                    </div>
-
-                    {chapters.length > 0 ? (
-                      <ul className="border-t border-line px-4 py-1.5">
-                        {chapters.slice(0, 3).map((chapter) => (
-                          <li key={chapter.id}>
-                            <Link
-                              to={`/chapters/${chapter.id}`}
-                              className="flex min-h-11 items-center justify-between gap-3 rounded-lg py-2 text-dense text-muted transition-colors hover:text-accent lg:min-h-0 lg:py-1.5"
-                              title={chapter.title}
-                            >
-                              <span className="truncate">{chapter.title}</span>
-                              <span className="shrink-0 text-xs tabular-nums text-dim">
-                                {(chapter.resources ?? []).length}
-                              </span>
-                            </Link>
-                          </li>
-                        ))}
-                        {chapters.length > 3 ? (
-                          <li>
-                            <Link
-                              to={`/subjects/${subject.id}`}
-                              className="inline-flex min-h-11 items-center py-1.5 text-xs font-medium text-accent hover:text-accent-strong lg:min-h-0"
-                            >
-                              + {chapters.length - 3} autre{chapters.length - 3 > 1 ? 's' : ''} chapitre
-                              {chapters.length - 3 > 1 ? 's' : ''}
-                            </Link>
-                          </li>
-                        ) : null}
-                      </ul>
-                    ) : (
-                      <div className="flex items-center justify-between gap-2 border-t border-line px-4 py-2">
-                        <span className="text-xs text-dim">Aucun chapitre</span>
-                        <button
-                          type="button"
-                          className="inline-flex min-h-11 items-center text-xs font-medium text-accent transition-colors hover:text-accent-strong lg:min-h-0"
-                          onClick={() => ui.openChapterModal({ subjectId: subject.id })}
-                        >
-                          Ajouter un chapitre
-                        </button>
-                      </div>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
-
-        <section aria-label="Dernières ressources" className="panel h-fit">
-          <header className="flex items-center gap-2 border-b border-line px-4 py-3">
-            <BookOpen size={16} className="text-accent" aria-hidden="true" />
-            <h2 className="font-display text-lg leading-snug font-medium text-fg">Dernières ressources</h2>
-          </header>
-          {recent.length === 0 ? (
-            <p className="px-4 py-4 text-xs leading-relaxed text-muted">
-              Aucune ressource importée pour l’instant.
-            </p>
-          ) : (
-            <ul className="p-1.5">
-              {recent.map((resource) => {
-                const Icon = resourceTypeIcon(resource.type);
-                return (
-                  <li key={resource.id}>
-                    <Link
-                      to={`/resources/${resource.id}`}
-                      className="group flex min-h-11 items-start gap-2.5 rounded-lg px-2.5 py-2 transition-colors hover:bg-surface lg:min-h-0"
-                    >
-                      <Icon
-                        size={16}
-                        className="mt-0.5 shrink-0 text-dim group-hover:text-accent"
-                        aria-hidden="true"
-                      />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-dense font-medium text-fg group-hover:text-accent">
-                          {resource.title}
-                        </span>
-                        <span className="mt-0.5 block truncate text-xs text-dim">
-                          {resource.subject.name} · {resource.chapter.title}
-                        </span>
+          </EmptyState>
+        ) : (
+          <ul className="divide-y divide-line border-y border-line">
+            {subjects.map((subject) => {
+              const chapters = subject.chapters ?? [];
+              const resourceCount = chapters.reduce(
+                (total, chapter) => total + (chapter.resources?.length ?? 0),
+                0,
+              );
+              return (
+                <li key={subject.id}>
+                  <Link
+                    to={`/subjects/${subject.id}`}
+                    className="group flex min-h-16 items-center justify-between gap-3 px-1 py-3 transition-colors hover:bg-surface/50"
+                    title={subject.name}
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate text-[0.95rem] font-medium text-fg group-hover:text-accent">
+                        {subject.name}
                       </span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
-      </div>
+                      <span className="mt-0.5 block text-xs text-dim">
+                        {pluralize(chapters.length, 'chapitre')} · {pluralize(resourceCount, 'ressource')}
+                      </span>
+                    </span>
+                    <ChevronRight
+                      size={16}
+                      className="shrink-0 text-dim transition-colors group-hover:text-accent"
+                      aria-hidden="true"
+                    />
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
 
-      <ReaderPreview selected={previewSource} version={version} />
+      {progress ? (
+        <button
+          type="button"
+          onClick={() => setProgressOpen(true)}
+          className="mt-8 flex min-h-12 w-full items-center gap-2.5 rounded-xl border border-line bg-panel px-4 py-3 text-left text-sm text-muted transition-colors hover:border-line-strong hover:bg-surface/60"
+        >
+          <Trophy size={16} className="shrink-0 text-accent" aria-hidden="true" />
+          <span className="min-w-0 flex-1">
+            <span className="font-medium text-fg">Progression · Niveau {formatNumber(progress.level)}</span>
+            <span className="text-dim">
+              {' '}
+              · {formatNumber(progress.totalXp)} XP
+              {progress.streak > 0
+                ? ` · série de ${formatNumber(progress.streak)} jour${progress.streak > 1 ? 's' : ''}`
+                : ''}
+            </span>
+          </span>
+          <ChevronRight size={16} className="shrink-0 text-dim" aria-hidden="true" />
+        </button>
+      ) : null}
+
+      {progressOpen && progress ? (
+        <Modal title="Progression" onClose={() => setProgressOpen(false)} size="sm">
+          <div className="space-y-5">
+            <div className="flex items-center gap-3">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
+                <Trophy size={20} aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <p className="font-display text-2xl leading-none font-medium text-fg">
+                  Niveau {formatNumber(progress.level)}
+                </p>
+                <p className="mt-1 text-xs text-muted">
+                  {formatNumber(progress.totalXp)} XP au total
+                </p>
+              </div>
+            </div>
+
+            <div>
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-muted tabular-nums">
+                <span>
+                  {formatNumber(progress.xpIntoLevel)} / {formatNumber(progress.xpForNextLevel)} XP
+                </span>
+                <span>
+                  {formatNumber(Math.max(0, progress.xpRemaining))} XP avant le niveau suivant
+                </span>
+              </div>
+              <div
+                className="mt-2 h-2 w-full overflow-hidden rounded-full bg-line"
+                role="progressbar"
+                aria-label="Progression vers le niveau suivant"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.round(progressRatio * 100)}
+              >
+                <div
+                  className="h-full origin-left rounded-full bg-accent transition-transform duration-500 ease-paper"
+                  style={{ transform: `scaleX(${progressRatio})` }}
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3 rounded-xl border border-line bg-surface/50 px-4 py-3">
+              <Flame
+                size={18}
+                className={progress.streak > 0 ? 'shrink-0 text-warn' : 'shrink-0 text-dim'}
+                aria-hidden="true"
+              />
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-fg">
+                  {progress.streak > 0
+                    ? `Série de ${formatNumber(progress.streak)} jour${progress.streak > 1 ? 's' : ''}`
+                    : 'Aucune série en cours'}
+                </p>
+                <p className="text-xs text-dim">
+                  {progress.streak > 0
+                    ? 'Revenez chaque jour pour la prolonger.'
+                    : 'Révisez aujourd’hui pour lancer votre série.'}
+                </p>
+              </div>
+            </div>
+          </div>
+        </Modal>
+      ) : null}
     </PageContainer>
   );
 }

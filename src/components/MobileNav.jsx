@@ -3,15 +3,10 @@ import { Brain, LayoutDashboard, Search, Settings } from 'lucide-react';
 import { Link, useRouter } from '../lib/router.jsx';
 
 const ITEMS = [
-  {
-    to: '/',
-    label: 'Accueil',
-    icon: LayoutDashboard,
-    match: ['dashboard', 'subject', 'chapter', 'resource'],
-  },
-  { to: '/review', label: 'Réviser', icon: Brain, match: ['review'] },
-  { to: '/search', label: 'Recherche', icon: Search, match: ['search'] },
-  { to: '/settings', label: 'Réglages', icon: Settings, match: ['settings'] },
+  { to: '/', label: 'Accueil', icon: LayoutDashboard, match: 'dashboard' },
+  { to: '/review', label: 'Réviser', icon: Brain, match: 'review' },
+  { to: '/search', label: 'Recherche', icon: Search, match: 'search' },
+  { to: '/settings', label: 'Réglages', icon: Settings, match: 'settings' },
 ];
 
 /** Remonte en douceur le conteneur de page lorsque l’onglet actif est retapé. */
@@ -34,10 +29,10 @@ function scrollPageToTop() {
   }
 }
 
-/** Barre de navigation basse, réservée au mobile et aux tablettes tactiles. */
+/** Barre de navigation basse, rendue uniquement sur les quatre pages racines (hors mode concentration). */
 export function MobileNav() {
   const { route } = useRouter();
-  const activeIndex = ITEMS.findIndex((item) => item.match.includes(route.name));
+  const activeIndex = ITEMS.findIndex((item) => item.match === route.name);
 
   const handleTap = useCallback(
     (active) => (event) => {

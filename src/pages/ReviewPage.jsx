@@ -3,10 +3,10 @@ import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
-  Brain,
   CalendarClock,
   Check,
   CheckCircle2,
+  ChevronRight,
   Clock,
   ListChecks,
   Loader2,
@@ -22,6 +22,7 @@ import { api } from '../lib/api.js';
 import { useGamification } from '../context/GamificationContext.jsx';
 import { useUi } from '../context/UiContext.jsx';
 import { PageContainer } from '../components/Page.jsx';
+import { PushedBar, RootHeader } from '../components/PageHeader.jsx';
 import { ErrorState, LoadingState } from '../components/States.jsx';
 import { InlineError } from '../components/practice/Shared.jsx';
 import { MarkdownView } from '../components/MarkdownView.jsx';
@@ -66,233 +67,219 @@ function ReasonChip({ reason }) {
 function PlanOverview({ plan, onStart, onRefresh, refreshing, refreshError }) {
   const ui = useUi();
   const { summary, items, neglectedChapters } = plan;
-  const progress = summary.plannedToday > 0 ? Math.min(1, summary.reviewedToday / summary.plannedToday) : 0;
-  const extraDue = Math.max(0, summary.dueCount - items.length);
   const hasDue = summary.dueCount > 0;
+  const extraDue = Math.max(0, summary.dueCount - items.length);
+  const planned = summary.plannedToday > 0 ? summary.plannedToday : summary.reviewedToday;
+  const progress = planned > 0 ? Math.min(1, summary.reviewedToday / planned) : 0;
+  const showProgress = summary.reviewedToday > 0;
+
+  let contextLine;
+  if (hasDue) {
+    contextLine =
+      summary.errorCount > 0
+        ? `${pluralize(summary.errorCount, 'erreur')} de quiz ${summary.errorCount > 1 ? 'passent' : 'passe'} en priorité${
+            extraDue > 0 ? ` · ${pluralize(extraDue, 'autre question')} ensuite` : ''
+          }.`
+        : 'Questions espacées prêtes à être révisées.';
+  } else if (summary.totalItems > 0) {
+    contextLine = summary.nextDueDay
+      ? `Prochaine révision ${relativeDayLabel(summary.nextDueDay, plan.today)} (${formatReviewDay(summary.nextDueDay)}).`
+      : 'Continuez à vous entraîner en attendant la prochaine échéance.';
+  } else {
+    contextLine = 'Les erreurs de quiz arrivent ici le jour même.';
+  }
 
   return (
-    <div className="space-y-5 sm:space-y-6">
-      <header className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="kicker">
-            <Brain size={16} aria-hidden="true" />
-            Révision guidée
-          </p>
-          <h1 className="mt-1 font-display text-2xl leading-tight font-medium text-fg sm:text-4xl">
-            Plan du jour
-          </h1>
-          <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-muted">
-            Les erreurs reviennent le jour même, puis à 1, 3 et 7 jours jusqu’à maîtrise.
-          </p>
-        </div>
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm shrink-0"
-          onClick={onRefresh}
-          disabled={refreshing}
-          aria-busy={refreshing}
-          aria-label="Actualiser le plan"
-          title="Actualiser"
-        >
-          <RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} aria-hidden="true" />
-          <span className="hidden sm:inline">Actualiser</span>
-        </button>
-      </header>
-
-      {refreshError ? (
-        <InlineError>Impossible d’actualiser le plan : {refreshError.message || 'erreur inconnue.'}</InlineError>
-      ) : null}
-
-      <section aria-label="Progression du jour" className="panel overflow-hidden">
-        <div className="p-5 sm:p-6">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-medium text-muted">Aujourd’hui</p>
-              {hasDue ? (
-                <h2 className="mt-1.5 font-display text-2xl leading-snug font-medium text-fg sm:text-3xl">
-                  <span className="marker tabular-nums">{formatNumber(summary.dueCount)}</span>{' '}
-                  {summary.dueCount > 1 ? 'questions à réviser' : 'question à réviser'}
-                </h2>
-              ) : (
-                <h2 className="mt-1.5 font-display text-2xl leading-snug font-medium text-fg sm:text-3xl">
-                  {summary.totalItems > 0 ? 'Tout est à jour' : 'Rien à réviser aujourd’hui'}
-                </h2>
-              )}
-              <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-muted">
-                {hasDue
-                  ? summary.errorCount > 0
-                    ? `${pluralize(summary.errorCount, 'erreur')} de quiz ${summary.errorCount > 1 ? 'passent' : 'passe'} en priorité${
-                        extraDue > 0 ? ` · ${extraDue} autre${extraDue > 1 ? 's' : ''} ensuite` : ''
-                      }.`
-                    : 'Questions espacées prêtes à être révisées.'
-                  : summary.totalItems > 0
-                    ? summary.nextDueDay
-                      ? `Prochaine révision ${relativeDayLabel(summary.nextDueDay, plan.today)} (${formatReviewDay(summary.nextDueDay)}).`
-                      : 'Continuez à vous entraîner en attendant la prochaine échéance.'
-                    : 'Les questions ratées en quiz arrivent ici automatiquement, le jour même.'}
-              </p>
-            </div>
-
+    <div className="space-y-5">
+      <section
+        aria-label={hasDue ? 'Révision du jour' : 'Aucune question due'}
+        className="rounded-2xl border border-line bg-panel px-5 py-8 text-center sm:px-8 sm:py-10"
+      >
+        {hasDue ? (
+          <>
+            <p className="hero-count">
+              <span className="marker tabular-nums">{formatNumber(summary.dueCount)}</span>
+              <span className="sr-only">
+                {summary.dueCount > 1 ? 'questions à réviser' : 'question à réviser'}
+              </span>
+            </p>
+            <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted">{contextLine}</p>
             {items.length > 0 ? (
-              <button type="button" className="btn btn-primary w-full sm:w-auto" onClick={onStart}>
-                <Play size={16} aria-hidden="true" />
-                Commencer ({items.length})
+              <button
+                type="button"
+                className="btn btn-primary btn-hero mt-6 w-full sm:w-auto sm:min-w-64"
+                onClick={onStart}
+              >
+                <Play size={18} aria-hidden="true" />
+                Commencer
               </button>
             ) : null}
-          </div>
+          </>
+        ) : (
+          <>
+            <CheckCircle2 size={28} className="mx-auto text-ok" aria-hidden="true" />
+            <h2 className="mt-3 font-display text-2xl leading-tight font-medium text-fg sm:text-3xl">
+              {summary.totalItems > 0 ? 'Tout est à jour' : 'Rien à réviser'}
+            </h2>
+            <p className="mx-auto mt-1.5 max-w-md text-sm leading-relaxed text-muted">{contextLine}</p>
+            <Link to="/" className="btn mt-5 w-full sm:w-auto">
+              <BookOpen size={16} aria-hidden="true" />
+              Retour aux cours
+            </Link>
+          </>
+        )}
 
-          {summary.plannedToday > 0 ? (
-            <div className="mt-5">
-              <div className="flex items-center justify-between gap-2 text-xs text-muted tabular-nums">
-                <span>Progression du jour</span>
-                <span>
-                  {formatNumber(summary.reviewedToday)} / {formatNumber(summary.plannedToday)} révisée
-                  {summary.plannedToday > 1 ? 's' : ''}
-                </span>
-              </div>
-              <div
-                className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-line"
-                role="progressbar"
-                aria-label="Progression de la révision du jour"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={Math.round(progress * 100)}
-              >
-                <div
-                  className="h-full origin-left rounded-full bg-accent transition-transform duration-500 ease-paper"
-                  style={{ transform: `scaleX(${progress})` }}
-                />
-              </div>
-            </div>
-          ) : null}
-
-          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-line pt-3 text-xs text-muted">
-            <span>
-              Erreurs de quiz :{' '}
-              <span className="font-medium text-fg tabular-nums">{formatNumber(summary.errorCount)}</span>
-            </span>
-            <span>
-              Révisions espacées :{' '}
-              <span className="font-medium text-fg tabular-nums">{formatNumber(summary.reviewCount)}</span>
-            </span>
-            {summary.nextDueDay ? (
-              <span className="inline-flex items-center gap-1">
-                <CalendarClock size={16} className="text-dim" aria-hidden="true" />
-                Prochaine : {relativeDayLabel(summary.nextDueDay, plan.today)} ({formatReviewDayShort(summary.nextDueDay)})
+        {showProgress ? (
+          <div className="mx-auto mt-6 max-w-sm">
+            <div className="flex items-center justify-between gap-2 text-xs text-muted tabular-nums">
+              <span>Progression du jour</span>
+              <span>
+                {formatNumber(summary.reviewedToday)} / {formatNumber(planned)} révisée
+                {planned > 1 ? 's' : ''}
               </span>
-            ) : null}
+            </div>
+            <div
+              className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-line"
+              role="progressbar"
+              aria-label="Progression de la révision du jour"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(progress * 100)}
+            >
+              <div
+                className="h-full origin-left rounded-full bg-accent transition-transform duration-500 ease-paper"
+                style={{ transform: `scaleX(${progress})` }}
+              />
+            </div>
           </div>
-        </div>
+        ) : null}
       </section>
 
-      {items.length > 0 ? (
-        <section aria-label="File de révision" className="panel overflow-hidden">
-          <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
-            <h2 className="font-display text-xl leading-snug font-medium text-fg">À réviser</h2>
-            <span className="text-xs text-dim tabular-nums">{pluralize(items.length, 'question')}</span>
-          </div>
+      <details className="group rounded-2xl border border-line bg-panel">
+        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 rounded-2xl px-4 py-3 text-sm font-medium text-fg transition-colors hover:bg-surface/50 [&::-webkit-details-marker]:hidden">
+          <span>Voir le détail</span>
+          <ChevronRight
+            size={18}
+            className="shrink-0 text-dim transition-transform group-open:rotate-90"
+            aria-hidden="true"
+          />
+        </summary>
 
-          <ol className="divide-y divide-line">
-            {items.map((item, index) => (
-              <li key={item.id} className="flex items-start gap-3 px-4 py-3 sm:px-5">
-                <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-line bg-surface text-xs font-medium text-muted tabular-nums">
-                  {index + 1}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <ReasonChip reason={item.reason} />
-                    <span className="chip">{quizKindLabel(item.type)}</span>
-                    {overdueLabel(item.overdueDays) ? (
-                      <span className="chip chip-warn">
-                        <Clock size={16} aria-hidden="true" />
-                        {overdueLabel(item.overdueDays)}
+        <div className="space-y-6 border-t border-line px-4 py-4 sm:px-5 sm:py-5">
+          {refreshError ? (
+            <InlineError>
+              Impossible d’actualiser le plan : {refreshError.message || 'erreur inconnue.'}
+            </InlineError>
+          ) : null}
+
+          <dl className="grid grid-cols-3 gap-2 sm:gap-3">
+            <div className="min-w-0 rounded-xl border border-line bg-canvas/50 px-2 py-3 text-center">
+              <dt className="text-xs text-muted">Erreurs de quiz</dt>
+              <dd className="mt-1 font-display text-2xl leading-none font-medium text-fg tabular-nums">
+                {formatNumber(summary.errorCount)}
+              </dd>
+            </div>
+            <div className="min-w-0 rounded-xl border border-line bg-canvas/50 px-2 py-3 text-center">
+              <dt className="text-xs text-muted">Révisions espacées</dt>
+              <dd className="mt-1 font-display text-2xl leading-none font-medium text-fg tabular-nums">
+                {formatNumber(summary.reviewCount)}
+              </dd>
+            </div>
+            <div className="min-w-0 rounded-xl border border-line bg-canvas/50 px-2 py-3 text-center">
+              <dt className="text-xs text-muted">Prochaine</dt>
+              <dd className="mt-1 font-display text-lg leading-none font-medium text-fg">
+                {summary.nextDueDay ? relativeDayLabel(summary.nextDueDay, plan.today) : '—'}
+              </dd>
+              {summary.nextDueDay ? (
+                <p className="mt-1 text-xs text-dim">{formatReviewDayShort(summary.nextDueDay)}</p>
+              ) : null}
+            </div>
+          </dl>
+
+          {items.length > 0 ? (
+            <section aria-label="File de révision">
+              <div className="mb-2 flex items-center justify-between gap-3">
+                <h3 className="section-title">À réviser</h3>
+                <span className="text-xs text-dim tabular-nums">{pluralize(items.length, 'question')}</span>
+              </div>
+              <ol className="divide-y divide-line border-y border-line">
+                {items.map((item, index) => (
+                  <li key={item.id} className="flex items-start gap-3 py-3">
+                    <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-line bg-surface text-xs font-medium text-muted tabular-nums">
+                      {index + 1}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <ReasonChip reason={item.reason} />
+                        <span className="chip">{quizKindLabel(item.type)}</span>
+                        {overdueLabel(item.overdueDays) ? (
+                          <span className="chip chip-warn">
+                            <Clock size={14} aria-hidden="true" />
+                            {overdueLabel(item.overdueDays)}
+                          </span>
+                        ) : null}
+                      </div>
+                      <div className="mt-1.5 line-clamp-3 overflow-hidden text-dense leading-relaxed text-fg">
+                        <MarkdownView content={item.prompt} />
+                      </div>
+                      <p className="mt-1 truncate text-xs text-dim">
+                        {item.subjectName} · {item.chapterTitle}
+                        {item.lapses > 1 ? ` · ratée ${item.lapses} fois` : ''}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ) : null}
+
+          {neglectedChapters.length > 0 ? (
+            <section aria-label="Chapitres à relancer">
+              <div className="mb-2">
+                <h3 className="section-title">Chapitres à relancer</h3>
+                <p className="mt-0.5 text-xs text-muted">Sans entraînement depuis plus de 7 jours.</p>
+              </div>
+              <ul className="divide-y divide-line border-y border-line">
+                {neglectedChapters.map((chapter) => (
+                  <li key={chapter.chapterId} className="flex items-center gap-3 py-2.5">
+                    <Link
+                      to={`/chapters/${chapter.chapterId}`}
+                      className="flex min-h-11 min-w-0 flex-1 flex-col justify-center rounded-lg py-1 text-fg transition-colors hover:text-accent"
+                      title={chapter.title}
+                    >
+                      <span className="block truncate text-sm font-medium">{chapter.title}</span>
+                      <span className="mt-0.5 block truncate text-xs text-dim">
+                        {chapter.subjectName} · {neglectedActivityLabel(chapter)}
                       </span>
-                    ) : null}
-                  </div>
-                  <div className="mt-1.5 line-clamp-3 overflow-hidden text-dense leading-relaxed text-fg sm:line-clamp-none">
-                    <MarkdownView content={item.prompt} />
-                  </div>
-                  <p className="mt-1 truncate text-xs text-dim">
-                    {item.subjectName} · {item.chapterTitle}
-                    {item.lapses > 1 ? ` · ratée ${item.lapses} fois` : ''}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </section>
-      ) : (
-        <section aria-label="Aucune question due" className="panel px-5 py-7 text-center">
-          <CheckCircle2 size={18} className="mx-auto text-ok" aria-hidden="true" />
-          <h2 className="mt-2.5 font-display text-xl leading-snug font-medium text-fg">
-            {summary.totalItems > 0 ? 'Tout est à jour' : 'Aucune question en révision'}
-          </h2>
-          <p className="mx-auto mt-1.5 max-w-lg text-sm leading-relaxed text-muted">
-            {summary.totalItems > 0
-              ? summary.nextDueDay
-                ? `Prochaine révision ${relativeDayLabel(summary.nextDueDay, plan.today)} (${formatReviewDay(summary.nextDueDay)}). Continuez à vous entraîner en attendant.`
-                : 'Continuez à vous entraîner en attendant la prochaine échéance.'
-              : 'Les questions ratées en quiz arrivent ici le jour même, puis reviennent à intervalles espacés jusqu’à ce que vous les maîtrisiez.'}
-          </p>
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-            <Link to="/" className="btn w-full sm:w-auto">
-              <BookOpen size={16} aria-hidden="true" />
-              Retour à la bibliothèque
-            </Link>
-          </div>
-        </section>
-      )}
+                    </Link>
+                    <button
+                      type="button"
+                      className="btn btn-sm shrink-0"
+                      onClick={() => ui.openPractice({ chapterId: chapter.chapterId, tab: 'quiz' })}
+                    >
+                      <ListChecks size={16} aria-hidden="true" />
+                      Quiz
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
 
-      {neglectedChapters.length > 0 ? (
-        <section aria-label="Chapitres à relancer">
-          <div className="mb-3">
-            <h2 className="font-display text-2xl leading-snug font-medium text-fg">Chapitres à relancer</h2>
-            <p className="mt-0.5 text-sm leading-relaxed text-muted">
-              Sans entraînement depuis plus de 7 jours. Un quiz suffit à les relancer.
-            </p>
+          <div className="flex justify-end">
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={onRefresh}
+              disabled={refreshing}
+              aria-busy={refreshing}
+            >
+              <RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} aria-hidden="true" />
+              {refreshing ? 'Actualisation…' : 'Actualiser'}
+            </button>
           </div>
-          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {neglectedChapters.map((chapter) => (
-              <li key={chapter.chapterId} className="panel flex flex-col p-4">
-                <div className="flex items-start justify-between gap-2">
-                  <Link
-                    to={`/chapters/${chapter.chapterId}`}
-                    className="min-w-0 font-display text-lg leading-snug font-medium text-fg transition-colors hover:text-accent"
-                    title={chapter.title}
-                  >
-                    {chapter.title}
-                  </Link>
-                  <span className={chapter.reason === 'never' ? 'chip chip-warn' : 'chip'}>
-                    {chapter.reason === 'never'
-                      ? 'Jamais pratiqué'
-                      : `Délaissé depuis ${chapter.daysSince} j`}
-                  </span>
-                </div>
-                <p className="mt-1 truncate text-xs text-dim">{chapter.subjectName}</p>
-                <p className="mt-2 text-xs leading-relaxed text-muted">
-                  {pluralize(chapter.resourceCount, 'ressource')} · {neglectedActivityLabel(chapter)}
-                </p>
-                <div className="mt-3.5 flex flex-wrap items-center gap-2 border-t border-line pt-3">
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-sm flex-1 sm:flex-none"
-                    onClick={() => ui.openPractice({ chapterId: chapter.chapterId, tab: 'quiz' })}
-                  >
-                    <ListChecks size={16} aria-hidden="true" />
-                    Lancer un quiz
-                  </button>
-                  <Link
-                    to={`/chapters/${chapter.chapterId}`}
-                    className="btn btn-ghost btn-sm flex-1 sm:flex-none"
-                  >
-                    Ouvrir le chapitre
-                  </Link>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
+        </div>
+      </details>
     </div>
   );
 }
@@ -309,9 +296,9 @@ function SessionSummary({ stats, plan, onContinue, onExit }) {
           <Trophy size={16} aria-hidden="true" />
           Session terminée
         </p>
-        <h1 className="mt-1.5 font-display text-2xl leading-tight font-medium text-fg sm:text-3xl">
+        <h2 className="mt-1.5 font-display text-2xl leading-tight font-medium text-fg sm:text-3xl">
           Bilan de la révision
-        </h1>
+        </h2>
         <p className="mt-1.5 text-sm leading-relaxed text-muted">
           {total === 0
             ? 'Aucune question révisée pendant cette session.'
@@ -464,14 +451,7 @@ function ReviewSession({ initialItems, plan, onPlanUpdate, onExit, onContinue, o
   );
 
   if (finished) {
-    return (
-      <SessionSummary
-        stats={stats}
-        plan={plan}
-        onContinue={onContinue}
-        onExit={onExit}
-      />
-    );
+    return <SessionSummary stats={stats} plan={plan} onContinue={onContinue} onExit={onExit} />;
   }
 
   if (!current) {
@@ -497,18 +477,10 @@ function ReviewSession({ initialItems, plan, onPlanUpdate, onExit, onContinue, o
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm -ml-2"
-          onClick={onExit}
-          title="Quitter la session : les questions déjà validées restent enregistrées."
-        >
-          <ArrowLeft size={16} aria-hidden="true" />
-          Quitter la session
-        </button>
         <span className="text-xs text-muted tabular-nums">
           Question {questionNumber} sur {total}
-          <span className="text-dim"> · </span>
+        </span>
+        <span className="text-xs text-dim tabular-nums">
           {stats.correct} juste{stats.correct > 1 ? 's' : ''}
           {stats.wrong > 0 ? ` · ${stats.wrong} erreur${stats.wrong > 1 ? 's' : ''}` : ''}
         </span>
@@ -639,10 +611,10 @@ function ReviewSession({ initialItems, plan, onPlanUpdate, onExit, onContinue, o
                 }}
               />
               <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
-                <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-xs text-muted sm:min-h-0">
+                <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-xs text-muted">
                   <input
                     type="checkbox"
-                    className="h-5 w-5 accent-[var(--color-accent)] sm:h-4 sm:w-4"
+                    className="h-5 w-5 accent-[var(--color-accent)]"
                     checked={semantic}
                     onChange={(event) => setSemantic(event.target.checked)}
                     disabled={answering}
@@ -747,10 +719,7 @@ function ReviewSession({ initialItems, plan, onPlanUpdate, onExit, onContinue, o
                 type="button"
                 className="btn btn-primary w-full sm:w-auto"
                 onClick={submitAnswer}
-                disabled={
-                  answering ||
-                  (isChoice ? selected === null : answerText.trim() === '')
-                }
+                disabled={answering || (isChoice ? selected === null : answerText.trim() === '')}
               >
                 {answering ? (
                   <Loader2 size={16} className="animate-spin" aria-hidden="true" />
@@ -776,6 +745,8 @@ export function ReviewPage() {
   const [session, setSession] = useState(null);
   const requestId = useRef(0);
   const sessionSeq = useRef(0);
+  const sessionActiveRef = useRef(false);
+  const { setReviewFocus, registerBackHandler } = useUi();
 
   const load = useCallback(async ({ silent = false } = {}) => {
     requestId.current += 1;
@@ -810,28 +781,81 @@ export function ReviewPage() {
     load();
   }, [load]);
 
+  // Mode concentration : masque la sidebar et la barre basse pendant une session.
+  useEffect(() => {
+    setReviewFocus(Boolean(session));
+  }, [session, setReviewFocus]);
+
+  useEffect(() => () => setReviewFocus(false), [setReviewFocus]);
+
+  // À l'entrée en session, une entrée d'historique factice permet au bouton retour
+  // (et au geste de retour) de quitter la session au lieu de quitter la page Réviser.
+  const exitSession = useCallback(() => {
+    sessionActiveRef.current = false;
+    setSession(null);
+    load({ silent: true });
+    try {
+      if (window.history.state?.studyaiReviewSession) window.history.back();
+    } catch {
+      // Historique non modifiable : la session se referme simplement.
+    }
+  }, [load]);
+
   const startSession = useCallback((items) => {
     if (!Array.isArray(items) || items.length === 0) return;
     sessionSeq.current += 1;
+    sessionActiveRef.current = true;
     setSession({ key: sessionSeq.current, items });
+    try {
+      if (!window.history.state?.studyaiReviewSession) {
+        const currentIndex = Number.isInteger(window.history.state?.studyaiIndex)
+          ? window.history.state.studyaiIndex
+          : 0;
+        window.history.pushState(
+          { ...(window.history.state || {}), studyaiIndex: currentIndex + 1, studyaiReviewSession: true },
+          '',
+        );
+      }
+    } catch {
+      // Historique non modifiable : la sortie se fera sans dépiler d’entrée factice.
+    }
   }, []);
+
+  useEffect(() => {
+    // Un rechargement de page sur l'entrée factice ne doit pas bloquer la prochaine session.
+    try {
+      if (window.history.state?.studyaiReviewSession) {
+        window.history.replaceState({ ...window.history.state, studyaiReviewSession: false }, '');
+      }
+    } catch {
+      // Historique non modifiable : sans conséquence.
+    }
+
+    const onPopState = () => {
+      if (!sessionActiveRef.current) return;
+      sessionActiveRef.current = false;
+      setSession(null);
+      load({ silent: true });
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [load]);
+
+  useEffect(() => {
+    if (!session) return undefined;
+    return registerBackHandler(exitSession);
+  }, [session, registerBackHandler, exitSession]);
 
   const updatePlan = useCallback((plan) => {
     setState((previous) =>
-      previous.data
-        ? { status: 'ready', data: plan, error: null, refreshError: null }
-        : previous,
+      previous.data ? { status: 'ready', data: plan, error: null, refreshError: null } : previous,
     );
   }, []);
 
-  const reloadPlan = useCallback(async () => {
-    const data = await load({ silent: true });
-    if (data) setSession(null);
-  }, [load]);
-
   if (state.status === 'loading') {
     return (
-      <PageContainer innerClassName="max-w-5xl">
+      <PageContainer innerClassName="max-w-3xl">
+        <RootHeader title="Réviser" />
         <LoadingState label="Chargement du plan de révision…" />
       </PageContainer>
     );
@@ -839,7 +863,8 @@ export function ReviewPage() {
 
   if (state.status === 'error' || !state.data) {
     return (
-      <PageContainer innerClassName="max-w-5xl">
+      <PageContainer innerClassName="max-w-3xl">
+        <RootHeader title="Réviser" />
         <ErrorState
           title="Plan de révision indisponible"
           message={state.error?.message || 'Impossible de charger le plan du jour.'}
@@ -849,30 +874,33 @@ export function ReviewPage() {
     );
   }
 
-  return (
-    <PageContainer innerClassName="max-w-5xl">
-      {session ? (
+  if (session) {
+    return (
+      <PageContainer variant="pushed" innerClassName="max-w-3xl">
+        <PushedBar fallback="/review" backLabel="Quitter la session" title="Révision" />
         <ReviewSession
           key={session.key}
           initialItems={session.items}
           plan={state.data}
           onPlanUpdate={updatePlan}
-          onExit={() => {
-            setSession(null);
-            load({ silent: true });
-          }}
-          onContinue={(items) => startSession(items)}
-          onReload={reloadPlan}
+          onExit={exitSession}
+          onContinue={startSession}
+          onReload={exitSession}
         />
-      ) : (
-        <PlanOverview
-          plan={state.data}
-          onStart={() => startSession(state.data.items)}
-          onRefresh={() => load({ silent: true })}
-          refreshing={refreshing}
-          refreshError={state.refreshError}
-        />
-      )}
+      </PageContainer>
+    );
+  }
+
+  return (
+    <PageContainer innerClassName="max-w-3xl">
+      <RootHeader title="Réviser" />
+      <PlanOverview
+        plan={state.data}
+        onStart={() => startSession(state.data.items)}
+        onRefresh={() => load({ silent: true })}
+        refreshing={refreshing}
+        refreshError={state.refreshError}
+      />
     </PageContainer>
   );
 }

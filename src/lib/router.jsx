@@ -119,14 +119,31 @@ export function RouterProvider({ children }) {
     }));
   }, []);
 
+  /**
+   * Retour arrière : remonte l'historique de l'application s'il existe une entrée
+   * interne précédente, sinon bascule sur `fallback` sans empiler l'historique.
+   */
+  const back = useCallback(
+    (fallback = '/') => {
+      if (storedIndex() > 0 && window.history.length > 1) {
+        window.history.back();
+        return;
+      }
+      const target = typeof fallback === 'string' && fallback.startsWith('/') ? fallback : '/';
+      navigate(target, { replace: true });
+    },
+    [navigate],
+  );
+
   const value = useMemo(
     () => ({
       ...state.location,
       route: parseRoute(state.location.pathname),
       navigate,
+      back,
       transition: { seq: state.seq, direction: state.direction },
     }),
-    [state, navigate],
+    [state, navigate, back],
   );
 
   return <RouterContext.Provider value={value}>{children}</RouterContext.Provider>;

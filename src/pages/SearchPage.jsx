@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, Lightbulb, Search, SearchX, X } from 'lucide-react';
+import { Search, SearchX, X } from 'lucide-react';
 import { Link, useRouter } from '../lib/router.jsx';
 import { api } from '../lib/api.js';
 import { useLibrary } from '../context/LibraryContext.jsx';
 import { PageContainer } from '../components/Page.jsx';
+import { RootHeader } from '../components/PageHeader.jsx';
 import { EmptyState, ErrorState, LoadingState } from '../components/States.jsx';
 import { HighlightedText } from '../components/HighlightedText.jsx';
-import { ResourceTypeBadge, resourceTypeIcon } from '../components/ResourceTypeBadge.jsx';
+import { resourceTypeIcon } from '../components/ResourceTypeBadge.jsx';
+import { resourceTypeMeta } from '../lib/constants.js';
 import { pluralize } from '../lib/format.js';
 
 const MIN_QUERY_LENGTH = 2;
@@ -73,34 +75,22 @@ function SearchResultItem({ item }) {
     <li>
       <Link
         to={`/resources/${item.resourceId}`}
-        className="panel group block p-4 transition-colors hover:border-line-strong hover:bg-surface/60"
+        className="group flex items-start gap-3 px-1 py-3 transition-colors hover:bg-surface/50"
       >
-        <div className="flex items-start gap-3">
-          <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-line bg-surface text-accent">
-            <Icon size={16} aria-hidden="true" />
+        <Icon size={18} className="mt-0.5 shrink-0 text-dim transition-colors group-hover:text-accent" aria-hidden="true" />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[0.95rem] font-medium text-fg transition-colors group-hover:text-accent">
+            {item.title}
           </span>
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5">
-              <h2 className="min-w-0 font-display text-lg leading-snug font-medium text-fg transition-colors group-hover:text-accent">
-                {item.title}
-              </h2>
-              <ResourceTypeBadge type={item.type} short />
-            </div>
-            <p className="mt-0.5 truncate text-xs text-dim">
-              {item.subject.name} · {item.chapter.title}
-            </p>
-          </div>
-          <ArrowRight
-            size={16}
-            className="mt-1.5 hidden shrink-0 text-dim transition-transform group-hover:translate-x-0.5 group-hover:text-accent sm:block"
-            aria-hidden="true"
-          />
-        </div>
-        {item.snippet ? (
-          <p className="mt-3 text-sm leading-relaxed break-words text-muted">
-            <HighlightedText text={item.snippet} highlights={item.highlights} />
-          </p>
-        ) : null}
+          <span className="mt-0.5 block truncate text-xs text-dim">
+            {resourceTypeMeta(item.type).label} · {item.subject.name} · {item.chapter.title}
+          </span>
+          {item.snippet ? (
+            <span className="mt-1.5 line-clamp-2 block text-sm leading-relaxed break-words text-muted">
+              <HighlightedText text={item.snippet} highlights={item.highlights} />
+            </span>
+          ) : null}
+        </span>
       </Link>
     </li>
   );
@@ -179,21 +169,10 @@ export function SearchPage() {
   const showLoading = state.status === 'loading' && !state.data;
 
   return (
-    <PageContainer innerClassName="max-w-4xl">
-      <header>
-        <p className="kicker">
-          <Search size={16} aria-hidden="true" />
-          Recherche
-        </p>
-        <h1 className="mt-1 font-display text-2xl leading-tight font-medium text-fg sm:text-4xl">
-          Rechercher dans les cours
-        </h1>
-        <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-muted">
-          Un mot, un début de mot ou plusieurs mots : la recherche couvre vos cours et leurs fiches.
-        </p>
-      </header>
+    <PageContainer innerClassName="max-w-3xl">
+      <RootHeader title="Recherche" />
 
-      <form role="search" onSubmit={submit} className="mt-4 sm:mt-6">
+      <form role="search" onSubmit={submit}>
         <label htmlFor="search-page-input" className="sr-only">
           Rechercher dans les cours
         </label>
@@ -211,7 +190,6 @@ export function SearchPage() {
             autoComplete="off"
             autoCorrect="off"
             spellCheck="false"
-            autoFocus
             value={input}
             onChange={(event) => setInput(event.target.value)}
             onKeyDown={(event) => {
@@ -244,32 +222,18 @@ export function SearchPage() {
           </p>
         ) : null}
 
-        {!trimmedUrlQuery ? (
-          <div className="panel px-4 py-5 sm:px-5 sm:py-6">
-            <p className="text-sm leading-relaxed text-muted">
-              Tapez un mot-clé pour explorer la bibliothèque. Les accents et majuscules sont ignorés, et « début de
-              mot » suffit : par exemple « équa » trouve « équation ».
-            </p>
-            {suggestions.length > 0 ? (
-              <div className="mt-4">
-                <p className="flex items-center gap-1.5 text-xs font-medium text-muted">
-                  <Lightbulb size={16} className="text-accent" aria-hidden="true" />
-                  Essayez une recherche
-                </p>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {suggestions.map((word) => (
-                    <button
-                      key={word}
-                      type="button"
-                      onClick={() => pickSuggestion(word)}
-                      className="inline-flex min-h-11 items-center rounded-full border border-line bg-canvas px-4 text-sm font-medium text-fg transition-colors hover:border-accent hover:text-accent active:scale-[0.98]"
-                    >
-                      {word}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ) : null}
+        {!trimmedUrlQuery && suggestions.length > 0 ? (
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Suggestions de recherche">
+            {suggestions.map((word) => (
+              <button
+                key={word}
+                type="button"
+                onClick={() => pickSuggestion(word)}
+                className="inline-flex min-h-11 items-center rounded-full border border-line bg-canvas px-4 text-sm font-medium text-fg transition-colors hover:border-accent hover:text-accent active:scale-[0.98]"
+              >
+                {word}
+              </button>
+            ))}
           </div>
         ) : null}
 
@@ -285,7 +249,7 @@ export function SearchPage() {
 
         {state.status === 'ready' && state.data ? (
           <>
-            <p className="mb-3 text-xs text-muted">
+            <p className="mb-2 text-xs text-muted">
               {pluralize(state.data.count, 'résultat')} pour «&nbsp;{trimmedUrlQuery}&nbsp;»
               {state.data.count >= RESULT_LIMIT ? ' (limite atteinte : affinez votre recherche)' : ''}
             </p>
@@ -293,10 +257,10 @@ export function SearchPage() {
               <EmptyState
                 icon={SearchX}
                 title="Aucun résultat"
-                description={`Aucune ressource ne correspond à « ${trimmedUrlQuery} ». Vérifiez l’orthographe, essayez un mot plus court ou retirez un mot-clé.`}
+                description={`Aucune ressource ne correspond à « ${trimmedUrlQuery} ». Essayez un autre mot-clé.`}
               />
             ) : (
-              <ol className="space-y-3">
+              <ol className="divide-y divide-line border-y border-line">
                 {results.map((item) => (
                   <SearchResultItem key={item.resourceId} item={item} />
                 ))}

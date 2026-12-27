@@ -102,6 +102,7 @@ html.dark {
   body {
     margin: 0;
     overflow-x: hidden;
+    overscroll-behavior-x: none;
     background-color: var(--color-canvas);
     color: var(--color-fg);
     font-family: var(--font-sans);
@@ -201,6 +202,41 @@ html.dark {
     font-weight: 500;
     letter-spacing: 0;
     color: var(--color-accent);
+  }
+
+  .page-title {
+    font-family: var(--font-display);
+    font-size: clamp(1.75rem, 1.45rem + 1.2vw, 2.25rem);
+    font-weight: 500;
+    line-height: 1.1;
+    letter-spacing: -0.015em;
+    color: var(--color-fg);
+    overflow-wrap: anywhere;
+  }
+
+  .section-title {
+    font-family: var(--font-display);
+    font-size: 1.1875rem;
+    font-weight: 500;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+    color: var(--color-fg);
+  }
+
+  @media (min-width: 640px) {
+    .section-title {
+      font-size: 1.375rem;
+    }
+  }
+
+  .hero-count {
+    font-family: var(--font-display);
+    font-size: clamp(4rem, 3rem + 6vw, 6.5rem);
+    font-weight: 500;
+    line-height: 0.95;
+    letter-spacing: -0.03em;
+    color: var(--color-fg);
+    font-variant-numeric: tabular-nums;
   }
 
   .label {
@@ -566,6 +602,11 @@ html.dark .panel-raised {
   --page-enter-y: 8px;
 }
 
+.page-transition--gesture {
+  animation: none;
+  will-change: transform;
+}
+
 @keyframes studyai-page-enter {
   from {
     opacity: 0;
@@ -692,7 +733,10 @@ html.dark .panel-raised {
   }
 
   .mobile-nav-pill,
-  .mobile-nav-icon {
+  .mobile-nav-icon,
+  .switch-track,
+  .switch-thumb,
+  .segmented-item {
     transition: none;
   }
 }
@@ -733,6 +777,123 @@ html.dark .panel-raised {
 
   .margin-rule::before {
     left: 0.375rem;
+  }
+}
+
+/* ── Contrôles et gestes (hors @layer pour primer sur les ajustements tactiles) ── */
+
+.btn.btn-hero {
+  height: 3.25rem;
+  padding-inline: 1.5rem;
+  border-radius: 14px;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.segmented {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  background-color: var(--color-surface);
+}
+
+.segmented-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: 9px;
+  background-color: transparent;
+  color: var(--color-muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  touch-action: manipulation;
+  transition:
+    background-color 180ms var(--ease-paper),
+    color 180ms var(--ease-paper);
+}
+
+.segmented-item:hover {
+  color: var(--color-fg);
+}
+
+.segmented-item.is-active {
+  background-color: var(--color-accent-solid);
+  color: var(--color-on-accent);
+  font-weight: 600;
+}
+
+.segmented-item.is-active:hover {
+  color: var(--color-on-accent);
+}
+
+.switch {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  touch-action: manipulation;
+}
+
+.switch:disabled {
+  opacity: 0.5;
+}
+
+.switch-track {
+  position: relative;
+  display: block;
+  width: 44px;
+  height: 26px;
+  border-radius: 999px;
+  background-color: var(--color-line-strong);
+  transition: background-color 200ms var(--ease-paper);
+}
+
+.switch-thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background-color: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+  transition:
+    transform 220ms var(--ease-paper),
+    background-color 200ms var(--ease-paper);
+}
+
+.switch.is-on .switch-track {
+  background-color: var(--color-accent-solid);
+}
+
+.switch.is-on .switch-thumb {
+  transform: translateX(18px);
+  background-color: var(--color-on-accent);
+}
+
+/* Rail tactile de retour (bord gauche) : masqué sur pointeur fin. */
+.swipe-rail {
+  touch-action: pan-y;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .swipe-rail {
+    display: none;
   }
 }
 
@@ -1014,33 +1175,6 @@ html.dark .panel-raised {
 
 .prose-study .katex-error {
   color: var(--color-danger);
-}
-
-/* Variante compacte pour l'aperçu du tableau de bord. */
-.prose-study.prose-preview {
-  font-size: 0.9375rem;
-  line-height: 1.65;
-}
-
-.prose-study.prose-preview h1 {
-  margin-bottom: 0.9rem;
-  padding-bottom: 0.5rem;
-  font-size: 1.5rem;
-}
-
-.prose-study.prose-preview h2 {
-  margin: 1.4rem 0 0.55rem;
-  padding-bottom: 0.3rem;
-  font-size: 1.2rem;
-}
-
-.prose-study.prose-preview h3 {
-  margin: 1.15rem 0 0.4rem;
-  font-size: 1.05rem;
-}
-
-.prose-study.prose-preview p {
-  margin: 0.6rem 0;
 }
 
 /* Coloration syntaxique GitHub Dark pour les blocs de code en thème sombre. */

@@ -20,7 +20,13 @@
       // Applique le thème mémorisé avant le premier rendu pour éviter tout flash clair/sombre.
       (function () {
         try {
-          if (localStorage.getItem('studyai.theme') === 'dark') {
+          var stored = localStorage.getItem('studyai.theme');
+          var dark =
+            stored === 'dark' ||
+            (stored === 'system' &&
+              typeof window.matchMedia === 'function' &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches);
+          if (dark) {
             document.documentElement.classList.add('dark');
             var meta = document.querySelector('meta[name="theme-color"]');
             if (meta) meta.setAttribute('content', '#161513');

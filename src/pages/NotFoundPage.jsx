@@ -26,7 +26,7 @@ export function NotFoundPage() {
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <Link to="/" className="btn btn-primary">
             <ArrowLeft size={16} aria-hidden="true" />
-            Tableau de bord
+            Accueil
           </Link>
           <button type="button" className="btn" onClick={ui.openPalette}>
             <Search size={16} aria-hidden="true" />
@@ -35,7 +35,7 @@ export function NotFoundPage() {
           </button>
           <Link to="/settings" className="btn">
             <Settings size={16} aria-hidden="true" />
-            Paramètres IA
+            Réglages
           </Link>
         </div>
       </div>
