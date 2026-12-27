@@ -1,8 +1,10 @@
 import { useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   Check,
   ClipboardPaste,
   FileText,
+  Image as ImageIcon,
   Loader2,
   Upload,
   X,
@@ -19,8 +21,10 @@ import {
 import { flattenLibrary } from '../lib/library.js';
 import { formatBytes, formatNumber } from '../lib/format.js';
 import { api } from '../lib/api.js';
+import { hasReadyVisionProvider, isImageFileName } from '../lib/ai.js';
 import { useLibrary } from '../context/LibraryContext.jsx';
 import { useRouter } from '../lib/router.jsx';
+import { useSettings } from '../context/SettingsContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { useUi } from '../context/UiContext.jsx';
 
@@ -41,6 +45,9 @@ export function ImportModal({ chapterId: defaultChapterId = null }) {
   const ui = useUi();
   const toast = useToast();
   const { subjects, refresh } = useLibrary();
+  const { ai, status: aiStatus } = useSettings();
+  const visionReady = hasReadyVisionProvider(ai);
+  const visionKnown = aiStatus === 'ready' && Boolean(ai);
   const { navigate } = useRouter();
 
   const chapters = useMemo(() => flattenLibrary(subjects).chapters, [subjects]);
@@ -142,10 +149,21 @@ export function ImportModal({ chapterId: defaultChapterId = null }) {
       } catch {
         // La page du lecteur charge la ressource directement depuis l'API.
       }
+      const importedImage = mode === 'file' && isImageFileName(file?.name);
       if (created.extractionStatus === 'error') {
         toast.warning(
           'Import terminé sans texte extrait',
           created.extractionError || 'Le fichier est conservé et reste consultable.',
+        );
+      } else if (created.transcriptionStatus === 'pending') {
+        toast.info(
+          'Photo importée, transcription IA en cours',
+          `« ${created.title} » est déjà consultable ; son texte transcrit s’affichera automatiquement dès que l’IA aura terminé.`,
+        );
+      } else if (importedImage && created.transcriptionStatus === 'none' && !visionReady) {
+        toast.warning(
+          'Photo importée sans transcription',
+          'Aucun modèle vision n’est prêt : ajoutez-en un dans Paramètres IA, puis lancez la transcription depuis la ressource.',
         );
       } else if (created.formatStatus === 'pending' && created.charCount > 0) {
         toast.info(
@@ -352,7 +370,11 @@ export function ImportModal({ chapterId: defaultChapterId = null }) {
               />
               {file ? (
                 <div className="flex items-center gap-3 rounded-lg border border-accent/50 bg-accent/[0.06] px-4 py-3">
-                  <FileText size={16} className="shrink-0 text-accent" aria-hidden="true" />
+                  {isImageFileName(file.name) ? (
+                    <ImageIcon size={16} className="shrink-0 text-accent" aria-hidden="true" />
+                  ) : (
+                    <FileText size={16} className="shrink-0 text-accent" aria-hidden="true" />
+                  )}
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium text-fg">{file.name}</p>
                     <p className="text-xs text-muted">
@@ -413,10 +435,33 @@ export function ImportModal({ chapterId: defaultChapterId = null }) {
                   {fileError}
                 </p>
               ) : null}
+              {file && isImageFileName(file.name) && visionKnown && !visionReady ? (
+                <p
+                  role="status"
+                  className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-warn/40 bg-warn/[0.07] px-3 py-2 text-xs leading-relaxed text-muted"
+                >
+                  <AlertTriangle size={16} className="shrink-0 text-warn" aria-hidden="true" />
+                  <span className="min-w-0 flex-1">
+                    Aucun modèle vision n’est prêt : la photo sera importée sans transcription.
+                  </span>
+                  <button
+                    type="button"
+                    className="link-accent shrink-0 font-medium"
+                    onClick={() => {
+                      ui.closeModal();
+                      navigate('/settings');
+                    }}
+                  >
+                    Configurer un modèle vision
+                  </button>
+                </p>
+              ) : null}
               <p className="mt-2 text-xs leading-relaxed text-dim">
                 Le texte des PDF est extrait automatiquement puis remis en forme par l’IA (titres, listes,
                 formules LaTeX) pour un rendu lisible. Un PDF scanné sans texte est conservé : le fichier reste
-                consultable côte à côte dans le lecteur. Les images sont conservées telles quelles.
+                consultable côte à côte dans le lecteur. Les photos (JPG, PNG, WebP) sont transcrites
+                automatiquement en Markdown par l’IA vision quand un modèle vision est configuré ; l’image
+                d’origine est conservée telle quelle.
               </p>
             </div>
           ) : (

@@ -85,6 +85,7 @@ export const api = {
   getResource: (id) => request(`/resources/${id}`),
   updateResource: (id, payload) => request(`/resources/${id}`, { method: 'PATCH', body: payload }),
   formatResource: (id) => request(`/resources/${id}/format`, { method: 'POST' }),
+  transcribeResource: (id) => request(`/resources/${id}/transcribe`, { method: 'POST' }),
   deleteResource: (id) => request(`/resources/${id}`, { method: 'DELETE' }),
   reorderResources: (chapterId, ids) =>
     request('/resources/reorder', { method: 'PUT', body: { chapterId, ids } }),

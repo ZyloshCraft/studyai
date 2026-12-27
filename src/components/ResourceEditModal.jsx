@@ -51,6 +51,8 @@ export function ResourceEditModal({ resourceId }) {
   }, [resourceId]);
 
   const contentEditable = Boolean(resource) && (resource.content ?? '').length > 0;
+  const isImage = Boolean(resource) &&
+    (/^image\//i.test(resource.mimeType || '') || /\.(png|jpe?g|webp)$/i.test(resource.originalFilename || ''));
 
   const dirty = useMemo(() => {
     if (state !== 'ready') return false;
@@ -193,7 +195,7 @@ export function ResourceEditModal({ resourceId }) {
             <div>
               <div className="mb-1.5 flex items-end justify-between gap-3">
                 <label className="label !mb-0" htmlFor="resource-edit-content">
-                  Contenu texte (Markdown)
+                  {isImage ? 'Texte transcrit (Markdown)' : 'Contenu texte (Markdown)'}
                 </label>
                 <span className="text-xs text-dim tabular-nums">
                   {formatNumber(content.length)} / {formatNumber(MAX_CONTENT)}
@@ -212,14 +214,17 @@ export function ResourceEditModal({ resourceId }) {
                 disabled={busy}
               />
               <p className="mt-1.5 text-xs leading-relaxed text-dim">
-                Modifier le contenu remplace le texte extrait/collé et reconstruit les extraits indexés. Le fichier
-                d’origine, s’il existe, n’est pas modifié.
+                {isImage
+                  ? 'Modifier le texte remplace la transcription et reconstruit les extraits indexés. L’image d’origine n’est pas modifiée.'
+                  : 'Modifier le contenu remplace le texte extrait/collé et reconstruit les extraits indexés. Le fichier d’origine, s’il existe, n’est pas modifié.'}
               </p>
             </div>
           ) : (
             <div className="rounded-lg border border-line bg-surface px-3 py-2.5 text-xs leading-relaxed text-muted">
               {resource.hasFile
-                ? "Aucun texte n’a été extrait de ce fichier : seuls le titre et le type sont modifiables. Le fichier d’origine reste consultable dans le lecteur."
+                ? isImage
+                  ? "Aucun texte transcrit pour l’instant : seuls le titre et le type sont modifiables ici. Lancez la transcription IA depuis la ressource ; l’image d’origine reste consultable dans le lecteur."
+                  : "Aucun texte n’a été extrait de ce fichier : seuls le titre et le type sont modifiables. Le fichier d’origine reste consultable dans le lecteur."
                 : 'Aucun contenu texte à modifier pour cette ressource.'}
             </div>
           )}

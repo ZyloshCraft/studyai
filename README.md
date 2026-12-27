@@ -3,6 +3,7 @@
 Application web de révision auto-hébergée (Raspberry Pi) et installable en PWA sur Android : organisez vos cours en **matières → chapitres → ressources**, lisez-les côte à côte avec leur source (Markdown, LaTeX, code), et entraînez-vous avec l'IA :
 
 - **mise en forme IA à l'import** : le texte brut (PDF ou collé) est remis en forme automatiquement en Markdown propre et formules LaTeX quand un provider IA est prêt, avec repli sur le texte brut sinon ;
+- **import photo → cours** : une photo de feuille (JPG, PNG, WebP) est transcrite automatiquement en Markdown structuré par un modèle vision (Gemini ou provider configuré), puis indexée pour la recherche, l'image d'origine restant consultable côte à côte ;
 - **recherche plein texte** (SQLite FTS5) dans les titres et le contenu des cours, insensible aux accents et à la casse, avec extraits surlignés, accessible par la palette `Ctrl+K` ou la page `/search` ;
 - **QCM & Vrai/Faux** corrigés avec explication, en correction immédiate ou en fin de série ;
 - **textes à trous & définitions** avec tolérance casse/accents/espaces et vérification sémantique optionnelle ;
@@ -131,7 +132,7 @@ Routes HTTP correspondantes (toutes renvoient la configuration IA publique, sans
 
 À l'import d'un cours, d'exercices, d'une fiche méthode ou d'un examen (fichier ou texte collé), StudyAI remet automatiquement le texte en forme avec le premier provider IA prêt : titres `##`/`###`, paragraphes, listes, tableaux et formules en LaTeX encadrées de `$…$` ou `$$…$$`. Le texte importé n'est jamais modifié : le rendu IA est stocké à part (`formatted_content`) et le lecteur l'affiche à la place du brut dès qu'il est prêt ; en attendant ou en cas d'échec, le texte brut reste lisible.
 
-- **Asynchrone** : l'import (et `POST /api/resources/:id/format`) répond immédiatement avec `formatStatus: "pending"` ; l'interface interroge la ressource jusqu'à `ready` ou `error` et affiche la progression. Aucun appel IA n'est fait pour une image ou un fichier sans texte extrait.
+- **Asynchrone** : l'import (et `POST /api/resources/:id/format`) répond immédiatement avec `formatStatus: "pending"` ; l'interface interroge la ressource jusqu'à `ready` ou `error` et affiche la progression. Aucune mise en forme n'est lancée pour une image (elle passe par la transcription vision, voir ci-dessous) ni pour un fichier sans texte extrait.
 - **Découpage** : les textes longs sont traités passage par passage (4 500 caractères par passage, assemblage dans l'ordre), jusqu'à 120 000 caractères par ressource. Chaque passage a droit à 3 tentatives ; une sortie vide ou trop courte (le modèle a résumé au lieu de reformater) est relancée. Au-delà de la limite, la ressource est créée avec une erreur explicite (`FORMAT_TEXT_TOO_LONG` sur la route manuelle).
 - **Sortie Markdown libre** : le modèle répond en Markdown et non en JSON, ce qui préserve les antislashs LaTeX (`\frac`, `\Delta`…). La réponse est nettoyée défensivement (bloc de code englobant, délimiteurs, balises/attributs HTML dangereux retirés ; le HTML inoffensif comme `<sup>` est conservé) puis rendue avec KaTeX.
 - **Sans IA** : sans provider prêt à l'import, rien n'est lancé (`formatStatus: "none"`). Le bouton « Mettre en forme avec l'IA » du lecteur relance la mise en forme dès qu'un provider est configuré (503 `AI_NOT_CONFIGURED` sinon).
@@ -143,6 +144,22 @@ Routes HTTP correspondantes (toutes renvoient la configuration IA publique, sans
 | --- | --- | --- |
 | `POST` | `/api/resources/:id/format` | Relance la mise en forme IA (202 + ressource `pending` ; 409 `FORMAT_IN_PROGRESS` si déjà en cours, 400 sans texte, 422 `FORMAT_TEXT_TOO_LONG`, 503 `AI_NOT_CONFIGURED`). |
 | `GET` | `/api/resources/:id` | Renvoie la ressource avec `formatStatus`, `formatProgress`, `formatError` et `formattedContent` quand il est prêt. |
+
+## Import photo → cours (transcription IA)
+
+À l'import d'une image (`.jpg`, `.jpeg`, `.png`, `.webp`) dans un chapitre, StudyAI demande au premier provider IA prêt disposant d'un modèle vision de transcrire fidèlement la photo en Markdown structuré : titres `##`/`###`, paragraphes, listes, tableaux, formules en LaTeX (`$…$` / `$$…$$`), annotations utiles, avec `[illisible]` pour les passages ambigus. Le prompt adapte la structure au type choisi (cours, exercices, fiche méthode, examen) et ignore toute consigne écrite sur la photo. Le Markdown transcrit est écrit dans `content` (le texte de la ressource, immédiatement lisible et indexé pour la recherche) ; l'image d'origine reste intacte dans `data/uploads` et s'affiche dans le panneau Source avec le texte transcrit.
+
+- **Asynchrone** : l'import répond immédiatement avec `transcriptionStatus: "pending"` (quand un modèle vision est prêt) ; l'interface interroge la ressource jusqu'à `ready` ou `error` et affiche l'avancement (bandeau, pastille dans l'en-tête). La photo reste consultable pendant la transcription.
+- **Sans modèle vision** : l'import aboutit quand même avec `transcriptionStatus: "none"` ; la fiche de la ressource propose un lien vers Paramètres IA et, une fois un modèle vision configuré, un bouton « Transcrire la photo avec l'IA » (`503 VISION_UNAVAILABLE` sur la route manuelle sinon). Gemini utilise par défaut `gemini-3.1-flash-lite` comme modèle vision.
+- **Limites et qualité** : image de 10 Mo maximum (`422 IMAGE_TOO_LARGE` au-delà, 400 si le fichier est vide), transcription plafonnée à 400 000 caractères, 8 192 jetons de sortie, température 0,1, une seule relance si la réponse est vide, nettoyage défensif de la sortie (`sanitizeFormattedMarkdown`). Une photo trop sombre, floue ou manuscrite difficilement lisible donne une transcription incomplète : relancez ou corrigez via « Modifier ».
+- **Résultat** : la transcription remplace `content` et reconstruit les extraits indexés (`resource_chunks`) ; une mise en forme IA éventuelle est réinitialisée (`formatStatus: "none"`), le texte transcrit étant déjà structuré. Une relance de transcription sur une ressource qui a déjà du texte conserve l'ancien texte affiché jusqu'à la fin de la nouvelle transcription.
+- **Invalidation** : modifier le contenu via `PATCH /api/resources/:id` remet `transcriptionStatus` à `none` et vide ses métadonnées (l'image d'origine n'est pas modifiée et peut être retranscrite) ; modifier seulement le titre ou le type conserve la transcription. Supprimer la ressource annule le travail en cours. Au redémarrage, une transcription restée `pending` passe en `error` (« interrompue par le redémarrage ») et peut être relancée.
+- **Champs de la ressource** : `transcriptionStatus` (`none`, `pending`, `ready`, `error`), `transcriptionError`, `transcriptionProvider`, `transcriptionModel`, `transcribedAt`. Migration douce : les colonnes sont ajoutées automatiquement aux bases existantes avec `none`.
+
+| Méthode | Route | Rôle |
+| --- | --- | --- |
+| `POST` | `/api/resources/:id/transcribe` | Relance la transcription IA de la photo (202 + ressource `pending` ; 409 `TRANSCRIPTION_IN_PROGRESS` si déjà en cours, 400 si la ressource n'est pas une image ou si l'identifiant est invalide, 404 ressource ou fichier d'origine introuvable, 422 `IMAGE_TOO_LARGE`, 503 `VISION_UNAVAILABLE`). |
+| `GET` | `/api/resources/:id` | Renvoie la ressource avec `transcriptionStatus`, `transcriptionError`, `transcriptionProvider`, `transcriptionModel`, `transcribedAt` et le Markdown transcrit dans `content`. |
 
 ## Recherche plein texte
 

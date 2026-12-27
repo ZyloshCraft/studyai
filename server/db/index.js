@@ -14,6 +14,14 @@ const RESOURCE_COLUMN_MIGRATIONS = [
   ['format_provider', 'TEXT'],
   ['format_model', 'TEXT'],
   ['formatted_at', 'TEXT'],
+  [
+    'transcription_status',
+    "TEXT NOT NULL DEFAULT 'none' CHECK (transcription_status IN ('none', 'pending', 'ready', 'error'))",
+  ],
+  ['transcription_error', 'TEXT'],
+  ['transcription_provider', 'TEXT'],
+  ['transcription_model', 'TEXT'],
+  ['transcribed_at', 'TEXT'],
 ];
 
 function applyMigrations(db) {

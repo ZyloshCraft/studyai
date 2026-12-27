@@ -3,6 +3,7 @@ import { Router } from 'express';
 import multer from 'multer';
 import { MAX_UPLOAD_BYTES } from './text-extraction.js';
 import { requestResourceFormat } from './ai-format.js';
+import { requestResourceTranscription } from './ai-transcribe.js';
 import {
   createResource,
   deleteResource,
@@ -52,6 +53,12 @@ export function createResourcesRouter(db, uploadsDir, options = {}) {
   // Relance manuelle de la mise en forme IA : 202, le statut est suivi via GET /resources/:id.
   router.post('/resources/:id/format', (req, res) => {
     const id = requestResourceFormat(db, req.params.id);
+    res.status(202).json(getResource(db, id));
+  });
+
+  // Transcription IA d'une photo : 202, le statut est suivi via GET /resources/:id.
+  router.post('/resources/:id/transcribe', (req, res) => {
+    const id = requestResourceTranscription(db, uploadsDir, req.params.id);
     res.status(202).json(getResource(db, id));
   });
 

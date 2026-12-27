@@ -29,6 +29,19 @@ async function waitForFormat(ctx, id, timeoutMs = 5000) {
   throw new Error(`Mise en forme toujours en cours après ${timeoutMs} ms (statut ${last?.formatStatus}).`);
 }
 
+async function waitForTranscription(ctx, id, timeoutMs = 5000) {
+  const startedAt = Date.now();
+  let last = null;
+  while (Date.now() - startedAt < timeoutMs) {
+    const res = await api(ctx, 'GET', `/api/resources/${id}`);
+    assert.equal(res.status, 200, res.text);
+    last = res.data;
+    if (last.transcriptionStatus !== 'pending') return last;
+    await sleep(15);
+  }
+  throw new Error(`Transcription toujours en cours après ${timeoutMs} ms (statut ${last?.transcriptionStatus}).`);
+}
+
 function extractChunk(call) {
   const user = call.body.messages[call.body.messages.length - 1].content;
   const match = user.match(/<<<DEBUT>>>\n([\s\S]*?)\n<<<FIN>>>/);
@@ -137,15 +150,29 @@ test('mise en forme IA automatique à l’import : rendu prêt, texte brut et ch
   assert.equal('formattedContent' in tree, false);
   assert.equal('content' in tree, false);
 
-  // Une image sans texte ne déclenche aucun appel IA.
+  // Une image ne passe pas par la mise en forme : elle déclenche la transcription vision (modèle vision du provider prêt).
   res = await api(ctx, 'POST', `/api/chapters/${chapterId}/resources`, {
     form: resourceForm({ type: 'exercises', title: 'Schéma' }, { filename: 'schema.png', type: 'image/png', buffer: TINY_PNG }),
   });
   assert.equal(res.status, 201, res.text);
   assert.equal(res.data.formatStatus, 'none');
   assert.equal(res.data.formattedContent, null);
-  await sleep(30);
-  assert.equal(mock.callsFor('ollama').length, 1);
+  assert.ok(['pending', 'ready'].includes(res.data.transcriptionStatus), 'la transcription vision démarre à l’import');
+  const transcribed = await waitForTranscription(ctx, res.data.id);
+  assert.equal(transcribed.transcriptionStatus, 'ready', transcribed.transcriptionError);
+  assert.equal(transcribed.content, formatted);
+  assert.equal(transcribed.formatStatus, 'none');
+  assert.equal(transcribed.formattedContent, null);
+  const calls = mock.callsFor('ollama');
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].body.model, 'ollama-model', 'le texte est mis en forme par le modèle texte');
+  assert.equal(calls[1].body.model, 'llava', 'la photo est transcrite par le modèle vision');
+  const imageParts = calls[1].body.messages[1].content;
+  assert.ok(Array.isArray(imageParts));
+  assert.ok(
+    imageParts.some((part) => part.type === 'image_url' && part.image_url.url.startsWith('data:image/png;base64,')),
+    'la photo est envoyée en data URL',
+  );
 });
 
 test('mise en forme IA des documents longs : un appel par passage, assemblage dans l’ordre', async (t) => {

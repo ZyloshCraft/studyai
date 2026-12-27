@@ -10,19 +10,23 @@ import {
   ExternalLink,
   Eye,
   FileText,
-  Image as ImageIcon,
   ListChecks,
   Loader2,
   MessageSquare,
   Pencil,
   Pilcrow,
+  RefreshCw,
+  ScanText,
+  Sparkles,
   Trash2,
   Type,
   ClipboardList,
 } from 'lucide-react';
 import { Link, useRouter } from '../lib/router.jsx';
 import { api } from '../lib/api.js';
+import { hasReadyVisionProvider } from '../lib/ai.js';
 import { useLibrary } from '../context/LibraryContext.jsx';
+import { useSettings } from '../context/SettingsContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { useUi } from '../context/UiContext.jsx';
 import { useLibraryActions } from '../hooks/useLibraryActions.js';
@@ -99,6 +103,23 @@ function describeFormatStatus(resource) {
   return 'Non lancée';
 }
 
+function describeTranscriptionStatus(resource) {
+  if (resource.transcriptionStatus === 'pending') {
+    return 'En cours…';
+  }
+  if (resource.transcriptionStatus === 'ready') {
+    const by = resource.transcriptionProvider
+      ? ` par ${resource.transcriptionProvider}${resource.transcriptionModel ? ` (${resource.transcriptionModel})` : ''}`
+      : '';
+    const when = resource.transcribedAt ? ` le ${formatDateTime(resource.transcribedAt)}` : '';
+    return `Terminée${by}${when}`;
+  }
+  if (resource.transcriptionStatus === 'error') {
+    return `Échec${resource.transcriptionError ? ` — ${resource.transcriptionError}` : ''}`;
+  }
+  return 'Non lancée';
+}
+
 function ResourceDetails({ resource, isImage }) {
   const extractionLabel = !resource.hasFile
     ? 'Texte collé (aucune extraction)'
@@ -128,9 +149,15 @@ function ResourceDetails({ resource, isImage }) {
             {extractionLabel}
             {resource.extractionError ? ` — ${resource.extractionError}` : ''}
           </MetaItem>
-          <MetaItem label="Mise en forme IA" danger={resource.formatStatus === 'error'}>
-            {describeFormatStatus(resource)}
-          </MetaItem>
+          {isImage ? (
+            <MetaItem label="Transcription IA" danger={resource.transcriptionStatus === 'error'}>
+              {describeTranscriptionStatus(resource)}
+            </MetaItem>
+          ) : (
+            <MetaItem label="Mise en forme IA" danger={resource.formatStatus === 'error'}>
+              {describeFormatStatus(resource)}
+            </MetaItem>
+          )}
           <MetaItem label="Extraits indexés">{pluralize(resource.chunkCount, 'extrait')}</MetaItem>
           <MetaItem label="Créée le">{formatDateTime(resource.createdAt)}</MetaItem>
           <MetaItem label="Modifiée le">{formatDateTime(resource.updatedAt)}</MetaItem>
@@ -157,7 +184,9 @@ function ResourceDetails({ resource, isImage }) {
 export function ResourcePage() {
   const { route } = useRouter();
   const resourceId = route.id;
-  const { subjects, version } = useLibrary();
+  const { subjects, version, refresh: refreshLibrary } = useLibrary();
+  const { ai } = useSettings();
+  const visionReady = hasReadyVisionProvider(ai);
   const ui = useUi();
   const toast = useToast();
   const actions = useLibraryActions();
@@ -171,6 +200,7 @@ export function ResourcePage() {
   });
   const [copied, setCopied] = useState(false);
   const [formatBusy, setFormatBusy] = useState(false);
+  const [transcribeBusy, setTranscribeBusy] = useState(false);
   const copyTimer = useRef(null);
 
   useEffect(() => {
@@ -199,10 +229,11 @@ export function ResourcePage() {
     };
   }, [resourceId, version, reloadTick]);
 
-  // Mise en forme IA en arrière-plan : on interroge la ressource jusqu'à la fin du traitement.
+  // Mise en forme ou transcription IA en arrière-plan : on interroge la ressource jusqu'à la fin du traitement.
   const formatStatus = data.id === resourceId ? data.resource?.formatStatus : null;
+  const transcriptionStatus = data.id === resourceId ? data.resource?.transcriptionStatus : null;
   useEffect(() => {
-    if (formatStatus !== 'pending') return undefined;
+    if (formatStatus !== 'pending' && transcriptionStatus !== 'pending') return undefined;
     let cancelled = false;
     let timer = null;
     let failures = 0;
@@ -212,7 +243,12 @@ export function ResourcePage() {
         if (cancelled) return;
         failures = 0;
         setData({ id: resourceId, resource: updated, status: 'ready', error: null });
-        if (updated.formatStatus === 'pending') timer = setTimeout(tick, 1500);
+        if (updated.formatStatus === 'pending' || updated.transcriptionStatus === 'pending') {
+          timer = setTimeout(tick, 1500);
+        } else {
+          // La bibliothèque (nombre de caractères/extraits) reflète le résultat une fois le traitement fini.
+          refreshLibrary({ silent: true }).catch(() => {});
+        }
       } catch {
         if (cancelled) return;
         failures += 1;
@@ -224,7 +260,7 @@ export function ResourcePage() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [resourceId, formatStatus]);
+  }, [resourceId, formatStatus, transcriptionStatus, refreshLibrary]);
 
   useEffect(
     () => () => {
@@ -299,6 +335,12 @@ export function ResourcePage() {
   const isPdf = resource.mimeType === 'application/pdf' || /\.pdf$/i.test(fileName);
   const isImage = /^image\//i.test(resource.mimeType || '') || /\.(png|jpe?g|webp)$/i.test(fileName);
   const hasFile = Boolean(resource.fileUrl);
+  const imageSource = hasFile && isImage;
+  const transcriptionPending = resource.transcriptionStatus === 'pending';
+  const transcriptionError =
+    resource.transcriptionStatus === 'error'
+      ? resource.transcriptionError || 'La transcription IA a échoué.'
+      : null;
   const context = findResource(subjects, resourceId);
   const isSplit = mode === 'split';
   const showRendered = mode !== 'source';
@@ -315,10 +357,12 @@ export function ResourcePage() {
       clearTimeout(copyTimer.current);
       copyTimer.current = setTimeout(() => setCopied(false), 1800);
       toast.success(
-        hasFormatted ? 'Markdown mis en forme copié' : 'Source copiée',
+        hasFormatted ? 'Markdown mis en forme copié' : isImage ? 'Texte transcrit copié' : 'Source copiée',
         hasFormatted
           ? 'Le Markdown produit par l’IA a été copié dans le presse-papiers.'
-          : 'Le Markdown brut a été copié dans le presse-papiers.',
+          : isImage
+            ? 'Le texte transcrit a été copié dans le presse-papiers.'
+            : 'Le Markdown brut a été copié dans le presse-papiers.',
       );
     } catch (error) {
       const name = error?.name;
@@ -351,6 +395,134 @@ export function ResourcePage() {
 
   const formatActionLabel = hasFormatted ? 'Reformater' : 'Mettre en forme avec l’IA';
 
+  const runTranscription = async () => {
+    setTranscribeBusy(true);
+    try {
+      const updated = await api.transcribeResource(resource.id);
+      setData({ id: resourceId, resource: updated, status: 'ready', error: null });
+      toast.info(
+        rawHasContent ? 'Nouvelle transcription IA lancée' : 'Transcription IA lancée',
+        rawHasContent
+          ? 'La transcription actuelle reste affichée jusqu’à la fin de la nouvelle transcription.'
+          : 'Le texte transcrit s’affichera automatiquement dès que l’IA aura terminé.',
+      );
+    } finally {
+      setTranscribeBusy(false);
+    }
+  };
+
+  const handleTranscribe = async () => {
+    if (transcribeBusy || transcriptionPending) return;
+    if (rawHasContent) {
+      ui.openConfirm({
+        title: 'Relancer la transcription',
+        message: 'Remplacer le texte actuel par une nouvelle transcription de la photo ?',
+        details:
+          'Le contenu actuel et sa mise en forme IA éventuelle seront remplacés dès que la nouvelle transcription sera prête. L’image d’origine n’est pas modifiée.',
+        confirmLabel: 'Relancer la transcription',
+        danger: false,
+        onConfirm: runTranscription,
+      });
+      return;
+    }
+    try {
+      await runTranscription();
+    } catch (error) {
+      toast.error('Transcription impossible', error?.message || 'Réessayez dans un instant.');
+    }
+  };
+
+  const transcriptionIcon = transcribeBusy ? (
+    <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+  ) : rawHasContent ? (
+    <RefreshCw size={16} aria-hidden="true" />
+  ) : (
+    <ScanText size={16} aria-hidden="true" />
+  );
+
+  const transcriptionAction = visionReady ? (
+    <button
+      type="button"
+      className="btn btn-sm shrink-0"
+      onClick={handleTranscribe}
+      disabled={transcribeBusy || transcriptionPending}
+    >
+      {transcriptionIcon}
+      {rawHasContent ? 'Relancer la transcription' : 'Transcrire la photo avec l’IA'}
+    </button>
+  ) : (
+    <Link to="/settings" className="btn btn-sm shrink-0">
+      <Sparkles size={16} aria-hidden="true" />
+      Configurer un modèle vision
+    </Link>
+  );
+
+  const transcriptionPendingBanner = transcriptionPending ? (
+    <div
+      role="status"
+      aria-live="polite"
+      className="mb-5 flex items-start gap-3 rounded-lg border border-accent/25 bg-accent/[0.05] px-3.5 py-3"
+    >
+      <Loader2 size={16} className="mt-0.5 shrink-0 animate-spin text-accent" aria-hidden="true" />
+      <div className="min-w-0 flex-1">
+        <p className="text-xs font-medium text-fg">
+          {rawHasContent ? 'Nouvelle transcription IA en cours…' : 'Transcription IA de la photo en cours…'}
+        </p>
+        <p className="mt-0.5 text-xs leading-relaxed text-muted">
+          {rawHasContent
+            ? 'La transcription actuelle reste affichée jusqu’à la fin de la nouvelle transcription.'
+            : 'Le texte transcrit s’affichera ici automatiquement dès que l’IA aura terminé. La photo reste consultable en attendant.'}
+        </p>
+      </div>
+    </div>
+  ) : null;
+
+  const transcriptionErrorBanner =
+    !transcriptionPending && transcriptionError ? (
+      <div
+        role="alert"
+        className="mb-5 flex flex-wrap items-start justify-between gap-3 rounded-lg border border-warn/50 bg-warn/[0.07] px-3.5 py-3"
+      >
+        <div className="flex min-w-0 flex-1 basis-64 items-start gap-2.5">
+          <AlertTriangle size={16} className="mt-0.5 shrink-0 text-warn" aria-hidden="true" />
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-fg">
+              {rawHasContent ? 'La nouvelle transcription IA a échoué' : 'La transcription IA n’a pas abouti'}
+            </p>
+            <p className="mt-1 text-xs leading-relaxed text-muted break-words">{transcriptionError}</p>
+            <p className="mt-1 text-xs leading-relaxed text-dim">
+              {rawHasContent
+                ? 'La transcription précédente reste affichée. Vous pouvez relancer la transcription ou corriger le texte via « Modifier ».'
+                : visionReady
+                  ? 'La photo d’origine reste conservée : vous pouvez réessayer la transcription.'
+                  : 'La photo d’origine reste conservée. Ajoutez un modèle vision dans Paramètres IA pour transcrire cette photo.'}
+            </p>
+          </div>
+        </div>
+        {transcriptionAction}
+      </div>
+    ) : null;
+
+  const transcriptionCta =
+    imageSource && !rawHasContent && !transcriptionPending && !transcriptionError ? (
+      <div className="mb-5 flex flex-wrap items-start justify-between gap-3 rounded-lg border border-line bg-surface/60 px-3.5 py-3">
+        <div className="flex min-w-0 flex-1 basis-64 items-start gap-2.5">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line bg-canvas text-accent">
+            <ScanText size={16} aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-fg">Transcripteur IA de photos</p>
+            <p className="mt-0.5 text-xs leading-relaxed text-muted">
+              {visionReady
+                ? 'L’IA vision lit la photo et rédige le cours en Markdown (titres, listes, formules LaTeX, tableaux). La photo d’origine est conservée.'
+                : 'Aucun modèle vision n’est configuré : ajoutez-en un dans Paramètres IA pour transcrire cette photo. La photo d’origine est conservée.'}
+            </p>
+          </div>
+        </div>
+        {transcriptionAction}
+      </div>
+    ) : null;
+
   // ── Panneau Rendu ────────────────────────────────────────────────
   let renderedBody;
   if (hasContent) {
@@ -360,7 +532,9 @@ export function ResourcePage() {
           isSplit ? 'lg:flex-1 lg:overflow-y-auto' : 'flex-1 overflow-y-auto'
         }`}
       >
-        {formatPending ? (
+        {imageSource ? transcriptionPendingBanner : null}
+        {imageSource ? transcriptionErrorBanner : null}
+        {!imageSource && formatPending ? (
           <div
             role="status"
             aria-live="polite"
@@ -387,7 +561,7 @@ export function ResourcePage() {
             </div>
           </div>
         ) : null}
-        {!formatPending && formatError ? (
+        {!imageSource && !formatPending && formatError ? (
           <div
             role="alert"
             className="mb-5 flex flex-wrap items-start justify-between gap-3 rounded-lg border border-warn/50 bg-warn/[0.07] px-3.5 py-3"
@@ -426,14 +600,17 @@ export function ResourcePage() {
         <MarkdownView content={content} className="margin-rule" />
       </div>
     );
-  } else if (hasFile && isImage) {
+  } else if (imageSource) {
     renderedBody = (
       <div
         className={`min-h-0 px-5 py-6 ${
           isSplit ? 'lg:flex-1 lg:overflow-y-auto' : 'flex-1 overflow-y-auto'
         }`}
       >
-        <figure className="flex min-h-full flex-col items-center justify-center gap-3">
+        {transcriptionPendingBanner}
+        {transcriptionErrorBanner}
+        {transcriptionCta}
+        <figure className="flex min-h-[50vh] flex-col items-center justify-center gap-3">
           <img
             src={resource.fileUrl}
             alt={resource.title}
@@ -511,8 +688,11 @@ export function ResourcePage() {
   // ── Panneau Source ───────────────────────────────────────────────
   let sourceSubtitle = hasFormatted ? 'Markdown mis en forme par IA' : 'Texte brut (non mis en forme)';
   if (hasFile && isPdf) sourceSubtitle = fileName || 'Document PDF';
-  else if (hasFile && isImage) sourceSubtitle = fileName || 'Image';
-  else if (hasFile && fileName) {
+  else if (imageSource) {
+    sourceSubtitle = fileName
+      ? `${fileName} · photo${hasContent ? ' et transcription' : ''}`
+      : `Photo${hasContent ? ' et transcription' : ''}`;
+  } else if (hasFile && fileName) {
     sourceSubtitle = `${fileName} · ${hasFormatted ? 'Markdown mis en forme par IA' : 'texte extrait brut'}`;
   }
 
@@ -530,37 +710,62 @@ export function ResourcePage() {
         />
       </div>
     );
-  } else if (hasFile && isImage) {
+  } else if (imageSource) {
     sourceBody = (
-      <div className={`${sourceScroll} px-5 py-6`}>
-        <div className="max-w-md rounded-lg border border-line bg-surface/60 p-4">
-          <div className="flex items-start gap-3">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-line bg-canvas text-accent">
-              <ImageIcon size={16} aria-hidden="true" />
-            </span>
-            <div className="min-w-0">
-              <p className="truncate text-sm font-medium text-fg">{fileName || 'Image importée'}</p>
-              <p className="mt-0.5 text-xs text-dim">
-                {(resource.mimeType || 'image').toUpperCase()} · {formatBytes(resource.fileSize)}
-              </p>
+      <div className={`${sourceFill} flex flex-col`}>
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-line bg-canvas/50 px-3 py-1.5 text-xs text-dim">
+          <span className="min-w-0 truncate">
+            {fileName || 'Image importée'} · {(resource.mimeType || 'image').toUpperCase()} ·{' '}
+            {formatBytes(resource.fileSize)}
+          </span>
+          <a
+            href={resource.fileUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="link-accent inline-flex shrink-0 items-center gap-1"
+          >
+            Ouvrir <ExternalLink size={16} aria-hidden="true" />
+          </a>
+        </div>
+        <div className={`${sourceScroll} min-h-0 p-4 sm:p-5`}>
+          <figure className="flex flex-col items-center gap-2">
+            <img
+              src={resource.fileUrl}
+              alt={resource.title}
+              className="max-h-72 w-auto max-w-full border border-line bg-canvas object-contain"
+            />
+            <figcaption className="text-xs text-dim">Photo d’origine (conservée telle quelle)</figcaption>
+          </figure>
+          {hasContent ? (
+            <>
+              <div className="mt-5 mb-2 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-medium text-muted">
+                  {hasFormatted ? 'Markdown mis en forme par IA' : 'Texte transcrit (Markdown brut)'}
+                </p>
+                {!showRendered ? (
+                  <button type="button" className="btn btn-sm" onClick={() => setMode('rendered')}>
+                    <Eye size={16} aria-hidden="true" />
+                    Voir le rendu
+                  </button>
+                ) : null}
+              </div>
+              <pre
+                tabIndex={0}
+                className="rounded-lg border border-line bg-surface/40 p-4 font-mono text-dense leading-relaxed break-words whitespace-pre-wrap select-text"
+              >
+                {content}
+              </pre>
+            </>
+          ) : (
+            <div className="mt-4 flex flex-wrap gap-2">
+              {!showRendered ? (
+                <button type="button" className="btn btn-sm" onClick={() => setMode('rendered')}>
+                  <Eye size={16} aria-hidden="true" />
+                  Afficher le rendu
+                </button>
+              ) : null}
             </div>
-          </div>
-          <p className="mt-3 text-dense leading-relaxed text-muted">
-            L’image est affichée dans le panneau Rendu. Le fichier d’origine est conservé tel quel et reste
-            consultable ou téléchargeable ci-dessous.
-          </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {!showRendered ? (
-              <button type="button" className="btn btn-sm" onClick={() => setMode('rendered')}>
-                <Eye size={16} aria-hidden="true" />
-                Afficher l’image
-              </button>
-            ) : null}
-            <a href={resource.fileUrl} target="_blank" rel="noreferrer" className="btn btn-sm">
-              <ExternalLink size={16} aria-hidden="true" />
-              Ouvrir le fichier
-            </a>
-          </div>
+          )}
         </div>
       </div>
     );
@@ -651,6 +856,15 @@ export function ResourcePage() {
                 ) : null}
                 {resource.extractionStatus === 'error' ? (
                   <span className="chip chip-warn">Sans texte extrait</span>
+                ) : null}
+                {imageSource && transcriptionPending ? (
+                  <span className="chip chip-accent">
+                    <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+                    Transcription IA…
+                  </span>
+                ) : null}
+                {imageSource && !transcriptionPending && transcriptionError ? (
+                  <span className="chip chip-warn">Transcription échouée</span>
                 ) : null}
               </p>
             </div>
@@ -762,12 +976,54 @@ export function ResourcePage() {
                   {hasContent
                     ? hasFormatted
                       ? 'Markdown mis en forme par IA'
-                      : 'Markdown · LaTeX · code'
-                    : hasFile && isImage
-                      ? 'Image'
+                      : imageSource
+                        ? resource.transcriptionStatus === 'none'
+                          ? 'Markdown · LaTeX · code'
+                          : 'Texte transcrit par IA'
+                        : 'Markdown · LaTeX · code'
+                    : imageSource
+                      ? 'Photo'
                       : 'Aperçu'}
                 </span>
-                {rawHasContent ? (
+                {imageSource ? (
+                  transcriptionPending ? (
+                    <span
+                      className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-accent"
+                      aria-live="polite"
+                    >
+                      <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+                      <span className="hidden sm:inline">Transcription IA…</span>
+                    </span>
+                  ) : visionReady ? (
+                    <button
+                      type="button"
+                      onClick={handleTranscribe}
+                      disabled={transcribeBusy || transcriptionPending}
+                      className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-line px-2.5 text-xs font-medium text-muted transition-colors hover:border-accent hover:text-accent disabled:opacity-50"
+                      title={
+                        rawHasContent
+                          ? 'Relancer la transcription IA de la photo'
+                          : 'Transcrire la photo avec l’IA vision'
+                      }
+                      aria-label={rawHasContent ? 'Relancer la transcription' : 'Transcrire la photo'}
+                    >
+                      {transcriptionIcon}
+                      <span className="hidden sm:inline">
+                        {rawHasContent ? 'Relancer la transcription' : 'Transcrire la photo'}
+                      </span>
+                    </button>
+                  ) : (
+                    <Link
+                      to="/settings"
+                      className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-line px-2.5 text-xs font-medium text-muted transition-colors hover:border-accent hover:text-accent"
+                      title="Configurer un modèle vision dans Paramètres IA"
+                      aria-label="Configurer un modèle vision dans Paramètres IA"
+                    >
+                      <Sparkles size={16} aria-hidden="true" />
+                      <span className="hidden sm:inline">Modèle vision</span>
+                    </Link>
+                  )
+                ) : rawHasContent ? (
                   formatPending ? (
                     <span
                       className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-accent"
@@ -822,7 +1078,13 @@ export function ResourcePage() {
                     type="button"
                     onClick={handleCopy}
                     className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-line px-2.5 text-xs font-medium text-muted transition-colors hover:border-accent hover:text-accent"
-                    title={hasFormatted ? 'Copier le Markdown mis en forme' : 'Copier le texte source'}
+                    title={
+                      hasFormatted
+                        ? 'Copier le Markdown mis en forme'
+                        : imageSource
+                          ? 'Copier le texte transcrit'
+                          : 'Copier le texte source'
+                    }
                   >
                     {copied ? (
                       <Check size={16} className="text-ok" aria-hidden="true" />

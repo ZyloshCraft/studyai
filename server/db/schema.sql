@@ -54,6 +54,13 @@ CREATE TABLE IF NOT EXISTS resources (
   format_provider   TEXT,
   format_model      TEXT,
   formatted_at      TEXT,
+  -- Transcription IA des photos (import image → cours) : le Markdown transcrit est
+  -- écrit dans `content`, l'image d'origine reste intacte dans `stored_filename`.
+  transcription_status   TEXT NOT NULL DEFAULT 'none' CHECK (transcription_status IN ('none', 'pending', 'ready', 'error')),
+  transcription_error    TEXT,
+  transcription_provider TEXT,
+  transcription_model    TEXT,
+  transcribed_at         TEXT,
   position          INTEGER NOT NULL DEFAULT 0 CHECK (position >= 0),
   created_at        TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
   updated_at        TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),

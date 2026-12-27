@@ -5,7 +5,7 @@ import { HttpError } from '../../lib/http-error.js';
 import { parseEnum, parseId, rejectUnknownKeys, requireObjectBody } from '../../lib/validators.js';
 import { transaction } from '../../db/index.js';
 import { generateJson } from '../ai/generate.js';
-import { getAiConfig, getProviderLabel } from '../ai/config.js';
+import { getProviderLabel, hasVisionProvider } from '../ai/config.js';
 import { XP, getGamificationSummary, grantXp } from '../gamification/gamification.service.js';
 import {
   assertChapter,
@@ -379,13 +379,7 @@ export async function createSimilarExercise(db, rawExerciseId, rawBody) {
 
 // ── Correction ──────────────────────────────────────────────────────────────
 
-/** Vrai si au moins un provider prêt (activé et configuré) dispose d'un modèle vision. */
-export function hasVisionProvider(db) {
-  const config = getAiConfig(db);
-  return config.providerOrder
-    .map((id) => config.providers[id])
-    .some((provider) => provider && provider.ready && typeof provider.visionModel === 'string' && provider.visionModel.trim().length > 0);
-}
+export { hasVisionProvider };
 
 function buildGradingMessages({ exercise, answerText, image }) {
   const system = [

@@ -423,6 +423,24 @@ export function getAiConfig(db) {
   return { providerOrder, providers, temperature, timeoutMs, jsonRetries };
 }
 
+/** Vrai si au moins un provider prêt (activé et configuré) dispose d'un modèle vision. */
+export function hasVisionProvider(db) {
+  try {
+    const config = getAiConfig(db);
+    return config.providerOrder
+      .map((id) => config.providers[id])
+      .some(
+        (provider) =>
+          provider &&
+          provider.ready === true &&
+          typeof provider.visionModel === 'string' &&
+          provider.visionModel.trim().length > 0,
+      );
+  } catch {
+    return false;
+  }
+}
+
 /** Libellé lisible d'un provider (intégré ou ajouté), pour l'historique des générations. */
 export function getProviderLabel(db, providerId) {
   if (typeof providerId !== 'string' || !providerId) return null;

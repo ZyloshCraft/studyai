@@ -9,6 +9,7 @@ import { createSubjectsRouter } from './modules/subjects/subjects.routes.js';
 import { createChaptersRouter } from './modules/chapters/chapters.routes.js';
 import { createResourcesRouter } from './modules/resources/resources.routes.js';
 import { resetStaleFormattingJobs } from './modules/resources/ai-format.js';
+import { resetStaleTranscriptionJobs } from './modules/resources/ai-transcribe.js';
 import { createSettingsRouter } from './modules/settings/settings.routes.js';
 import { createGamificationRouter } from './modules/gamification/gamification.routes.js';
 import { createQuizRouter } from './modules/quiz/quiz.routes.js';
@@ -45,8 +46,9 @@ export function createApp({
 }) {
   if (!db) throw new Error('createApp nécessite une base SQLite ouverte.');
 
-  // Une mise en forme interrompue par un redémarrage ne doit pas rester « en cours » pour toujours.
+  // Une mise en forme ou une transcription interrompue par un redémarrage ne doit pas rester « en cours » pour toujours.
   resetStaleFormattingJobs(db);
+  resetStaleTranscriptionJobs(db);
 
   const authConfig =
     authOverrides === false

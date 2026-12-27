@@ -14,9 +14,10 @@ import {
 } from '../../lib/validators.js';
 import { transaction } from '../../db/index.js';
 import { RESOURCE_SUMMARY_COLUMNS, mapResourceDetail, mapResourceSummary } from './resource-mapper.js';
-import { buildChunkRows } from './chunking.js';
+import { replaceResourceChunks } from './resource-chunks.js';
 import { removeStoredFilesIfUnused, resolveStoredPath } from './stored-files.js';
 import { autoStartFormatting, invalidateFormatting } from './ai-format.js';
+import { autoStartTranscription, invalidateTranscription } from './ai-transcribe.js';
 import {
   MAX_CONTENT_CHARS,
   MAX_EXTRACTED_CHARS,
@@ -64,18 +65,6 @@ function chapterExists(db, chapterId) {
 
 function assertChapterExists(db, chapterId) {
   if (!chapterExists(db, chapterId)) throw HttpError.notFound('Chapitre introuvable.');
-}
-
-function replaceChunks(db, resourceId, content) {
-  db.prepare('DELETE FROM resource_chunks WHERE resource_id = ?').run(resourceId);
-  const insert = db.prepare(
-    'INSERT INTO resource_chunks (resource_id, chunk_index, content, token_estimate) VALUES (?, ?, ?, ?)',
-  );
-  const rows = buildChunkRows(content);
-  for (const row of rows) {
-    insert.run(resourceId, row.chunkIndex, row.content, row.tokenEstimate);
-  }
-  return rows.length;
 }
 
 function assertTitleAvailable(db, chapterId, title, excludeResourceId = null) {
@@ -220,12 +209,13 @@ export async function createResource(db, uploadsDir, rawChapterId, rawBody, file
           prepared.extractionError,
           position,
         );
-      if (prepared.content) replaceChunks(db, inserted.id, prepared.content);
+      if (prepared.content) replaceResourceChunks(db, inserted.id, prepared.content);
       return inserted.id;
     });
 
-    if (options.autoFormat !== false && prepared.content) {
-      autoStartFormatting(db, resourceId);
+    if (options.autoFormat !== false) {
+      if (prepared.content) autoStartFormatting(db, resourceId);
+      else autoStartTranscription(db, uploadsDir, resourceId);
     }
 
     return getResource(db, resourceId);
@@ -262,7 +252,10 @@ export function updateResource(db, rawId, rawBody) {
     assertTitleAvailable(db, current.chapter_id, nextTitle, id);
   }
 
-  if (contentProvided) invalidateFormatting(db, id);
+  if (contentProvided) {
+    invalidateFormatting(db, id);
+    invalidateTranscription(db, id);
+  }
 
   transaction(db, () => {
     if (contentProvided) {
@@ -270,10 +263,12 @@ export function updateResource(db, rawId, rawBody) {
         `UPDATE resources
          SET title = ?, type = ?, content = ?, extraction_status = 'ready', extraction_error = NULL,
              formatted_content = NULL, format_status = 'none', format_error = NULL, format_progress = 0,
-             format_provider = NULL, format_model = NULL, formatted_at = NULL
+             format_provider = NULL, format_model = NULL, formatted_at = NULL,
+             transcription_status = 'none', transcription_error = NULL,
+             transcription_provider = NULL, transcription_model = NULL, transcribed_at = NULL
          WHERE id = ?`,
       ).run(nextTitle, nextType, nextContent, id);
-      replaceChunks(db, id, nextContent);
+      replaceResourceChunks(db, id, nextContent);
     } else {
       db.prepare('UPDATE resources SET title = ?, type = ? WHERE id = ?').run(nextTitle, nextType, id);
     }
@@ -289,6 +284,7 @@ export function deleteResource(db, uploadsDir, rawId) {
   if (!row) throw HttpError.notFound('Ressource introuvable.');
 
   invalidateFormatting(db, id);
+  invalidateTranscription(db, id);
   db.prepare('DELETE FROM resources WHERE id = ?').run(id);
 
   if (row.stored_filename) {
