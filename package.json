@@ -18,7 +18,7 @@
     "db:reset": "node server/db/seed.js --reset",
     "db:verify": "node server/db/verify.js",
     "hash-code": "node server/scripts/hash-access-code.js",
-    "test": "node --test --test-concurrency=1 server/tests"
+    "test": "node --test --test-concurrency=1 \"server/tests/**/*.test.js\""
   },
   "dependencies": {
     "@fontsource-variable/instrument-sans": "^5.3.1",
