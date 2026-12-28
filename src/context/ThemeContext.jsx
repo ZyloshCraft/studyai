@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
 const STORAGE_KEY = 'studyai.theme';
+const REDUCE_MOTION_KEY = 'studyai.reduceMotion';
 const SYSTEM_QUERY = '(prefers-color-scheme: dark)';
 // Couleurs de la barre navigateur : alignées sur le canvas papier clair et sombre.
 const THEME_COLORS = { light: '#f7f4ee', dark: '#161513' };
@@ -31,6 +32,14 @@ function readStoredTheme() {
   }
 }
 
+function readStoredReduceMotion() {
+  try {
+    return window.localStorage.getItem(REDUCE_MOTION_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
 /** Applique le thème résolu au document : classe `dark` sur <html> et couleur de barre navigateur. */
 function applyTheme(theme, prefersDark) {
   const dark = theme === 'dark' || (theme === 'system' && prefersDark);
@@ -49,6 +58,7 @@ const ThemeContext = createContext(null);
 export function ThemeProvider({ children }) {
   const [theme, setThemeState] = useState(readStoredTheme);
   const [prefersDark, setPrefersDark] = useState(systemPrefersDark);
+  const [reduceMotion, setReduceMotionState] = useState(readStoredReduceMotion);
 
   // Suit la préférence système, même si le thème choisi est clair/sombre (bascule instantanée si on passe en Système).
   useEffect(() => {
@@ -77,12 +87,28 @@ export function ThemeProvider({ children }) {
     }
   }, [theme, prefersDark]);
 
+  const setReduceMotion = useCallback((value) => {
+    setReduceMotionState(Boolean(value));
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('reduce-motion', reduceMotion);
+    try {
+      window.localStorage.setItem(REDUCE_MOTION_KEY, reduceMotion ? 'true' : 'false');
+    } catch {
+      // Stockage indisponible : le réglage reste actif pour la session.
+    }
+  }, [reduceMotion]);
+
   // Un changement dans un autre onglet met à jour celui-ci.
   useEffect(() => {
     const onStorage = (event) => {
-      if (event.key !== STORAGE_KEY) return;
-      const next = normalizeTheme(event.newValue);
-      setThemeState((previous) => (previous === next ? previous : next));
+      if (event.key === STORAGE_KEY) {
+        const next = normalizeTheme(event.newValue);
+        setThemeState((previous) => (previous === next ? previous : next));
+      } else if (event.key === REDUCE_MOTION_KEY) {
+        setReduceMotionState(event.newValue === 'true');
+      }
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
@@ -98,8 +124,8 @@ export function ThemeProvider({ children }) {
   }, []);
 
   const value = useMemo(
-    () => ({ theme, isDark, setTheme, toggleTheme }),
-    [theme, isDark, setTheme, toggleTheme],
+    () => ({ theme, isDark, setTheme, toggleTheme, reduceMotion, setReduceMotion }),
+    [theme, isDark, setTheme, toggleTheme, reduceMotion, setReduceMotion],
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

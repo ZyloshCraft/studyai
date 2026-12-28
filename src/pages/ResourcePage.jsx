@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Code2,
   Columns2,
   Copy,
@@ -22,6 +24,7 @@ import { Link, useRouter } from '../lib/router.jsx';
 import { api } from '../lib/api.js';
 import { hasReadyVisionProvider } from '../lib/ai.js';
 import { useLibrary } from '../context/LibraryContext.jsx';
+import { useReading } from '../context/ReadingContext.jsx';
 import { useSettings } from '../context/SettingsContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { useUi } from '../context/UiContext.jsx';
@@ -147,16 +150,18 @@ export function ResourcePage() {
   const resourceId = route.id;
   const { subjects, version, refresh: refreshLibrary } = useLibrary();
   const { ai } = useSettings();
+  const { reading } = useReading();
   const visionReady = hasReadyVisionProvider(ai);
   const ui = useUi();
   const toast = useToast();
   const actions = useLibraryActions();
   const isDesktop = useIsDesktop();
 
+  // Mode d’ouverture préféré (Réglages › Lecture) ; le côte à côte est réservé au desktop.
+  const preferredMode = reading.mode === 'split' && !isDesktop ? 'rendered' : reading.mode;
   const [data, setData] = useState({ id: null, resource: null, status: 'loading', error: null });
   const [reloadTick, setReloadTick] = useState(0);
-  // Rendu seul par défaut partout ; le côte à côte reste disponible sur desktop via le menu ⋯.
-  const [mode, setMode] = useState('rendered');
+  const [mode, setMode] = useState(preferredMode);
   const [copied, setCopied] = useState(false);
   const [formatBusy, setFormatBusy] = useState(false);
   const [transcribeBusy, setTranscribeBusy] = useState(false);
@@ -229,11 +234,11 @@ export function ResourcePage() {
     [],
   );
 
-  // Réinitialise le mode et la modale de détails quand on change de ressource.
+  // À chaque ressource, on repart du mode d’ouverture préféré dans les réglages.
   useEffect(() => {
-    setMode('rendered');
+    setMode(preferredMode);
     setDetailsOpen(false);
-  }, [resourceId]);
+  }, [resourceId, preferredMode]);
 
   const current =
     data.id === resourceId
@@ -332,6 +337,22 @@ export function ResourcePage() {
   const showRendered = effectiveMode !== 'source';
   const showSource = effectiveMode !== 'rendered';
   const isSplit = effectiveMode === 'split';
+
+  // Navigation précédent / suivant dans le chapitre.
+  const chapterResources = context?.chapter?.resources ?? [];
+  const resourceIndex = chapterResources.findIndex((item) => item.id === resourceId);
+  const previousResource = resourceIndex > 0 ? chapterResources[resourceIndex - 1] : null;
+  const nextResource =
+    resourceIndex >= 0 && resourceIndex < chapterResources.length - 1
+      ? chapterResources[resourceIndex + 1]
+      : null;
+
+  const viewOptions = [
+    { value: 'rendered', label: 'Cours', icon: Eye },
+    { value: 'source', label: 'Source', icon: Code2 },
+    ...(isDesktop ? [{ value: 'split', label: 'Côte à côte', icon: Columns2 }] : []),
+  ];
+  const readingWidthClass = reading.width === 'wide' ? 'max-w-[68rem]' : 'max-w-[46rem]';
 
   const handleCopy = async () => {
     if (!hasContent) return;
@@ -559,7 +580,7 @@ export function ResourcePage() {
                 <p className="mt-1 text-xs leading-relaxed text-dim">
                   {hasFormatted
                     ? 'La version précédemment mise en forme reste affichée.'
-                    : 'Le texte brut reste disponible et lisible via le menu ⋯ → Voir la source.'}
+                    : 'Le texte brut reste disponible et lisible via le bouton « Source ».'}
                 </p>
               </div>
             </div>
@@ -611,7 +632,7 @@ export function ResourcePage() {
                 'Le document est probablement scanné, protégé ou composé uniquement d’images.'}
             </p>
             <p className="mt-2 text-xs leading-relaxed text-dim">
-              Le fichier d’origine est conservé : ouvrez-le via le menu ⋯ → Voir la source. Vous pourrez aussi
+              Le fichier d’origine est conservé : ouvrez-le via le bouton « Source ». Vous pourrez aussi
               ajouter un texte collé ou corriger le contenu via « Modifier ».
             </p>
           </div>
@@ -626,7 +647,7 @@ export function ResourcePage() {
           <div className="min-w-0">
             <p className="text-sm font-medium text-fg">PDF sans texte extrait</p>
             <p className="mt-1 text-dense leading-relaxed text-muted">
-              Aucun texte exploitable n’a été trouvé dans ce document. Ouvrez-le via le menu ⋯ → Voir la source pour
+              Aucun texte exploitable n’a été trouvé dans ce document. Ouvrez-le via le bouton « Source » pour
               le consulter.
             </p>
           </div>
@@ -756,22 +777,6 @@ export function ResourcePage() {
   );
 
   const menuItems = [
-    effectiveMode === 'source'
-      ? { id: 'view-rendered', label: 'Voir le rendu', icon: Eye, onSelect: () => setMode('rendered') }
-      : { id: 'view-source', label: 'Voir la source', icon: Code2, onSelect: () => setMode('source') },
-    ...(isDesktop && effectiveMode !== 'source'
-      ? [
-          {
-            id: 'toggle-split',
-            label: effectiveMode === 'split' ? 'Rendu seul' : 'Côte à côte',
-            icon: effectiveMode === 'split' ? Eye : Columns2,
-            onSelect: () => setMode(effectiveMode === 'split' ? 'rendered' : 'split'),
-          },
-        ]
-      : []),
-    ...(isDesktop && effectiveMode === 'source'
-      ? [{ id: 'split-from-source', label: 'Côte à côte', icon: Columns2, onSelect: () => setMode('split') }]
-      : []),
     {
       id: 'edit',
       label: 'Modifier',
@@ -859,16 +864,79 @@ export function ResourcePage() {
         </div>
       </header>
 
+      <div className="flex shrink-0 items-center gap-2 border-b border-line bg-canvas/95 px-2 py-1.5 sm:px-4">
+        <div
+          role="group"
+          aria-label="Affichage du cours"
+          className="segmented min-w-0 flex-1 sm:max-w-md"
+        >
+          {viewOptions.map((option) => {
+            const Icon = option.icon;
+            const active = effectiveMode === option.value;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setMode(option.value)}
+                className={`segmented-item ${active ? 'is-active' : ''}`}
+              >
+                <Icon size={16} className="mr-1.5 hidden sm:block" aria-hidden="true" />
+                {option.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {resourceIndex >= 0 ? (
+          <div className="ml-auto flex shrink-0 items-center gap-0.5">
+            <span className="hidden px-1 text-xs text-dim tabular-nums md:inline">
+              {resourceIndex + 1}/{chapterResources.length}
+            </span>
+            <button
+              type="button"
+              className="btn btn-ghost btn-icon btn-sm"
+              onClick={() => previousResource && navigate(`/resources/${previousResource.id}`, { replace: true })}
+              disabled={!previousResource}
+              aria-label={
+                previousResource ? `Cours précédent : ${previousResource.title}` : 'Aucun cours précédent'
+              }
+              title={previousResource ? `Précédent : ${previousResource.title}` : 'Aucun cours précédent'}
+            >
+              <ChevronLeft size={18} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost btn-icon btn-sm"
+              onClick={() => nextResource && navigate(`/resources/${nextResource.id}`, { replace: true })}
+              disabled={!nextResource}
+              aria-label={nextResource ? `Cours suivant : ${nextResource.title}` : 'Aucun cours suivant'}
+              title={nextResource ? `Suivant : ${nextResource.title}` : 'Aucun cours suivant'}
+            >
+              <ChevronRight size={18} aria-hidden="true" />
+            </button>
+          </div>
+        ) : null}
+      </div>
+
       {isSplit ? (
         <div className="grid min-h-0 flex-1 lg:grid-cols-2">
           <div className="min-w-0 overflow-y-auto border-r border-line">
-            <div className="mx-auto w-full max-w-[46rem] px-5 py-6 sm:px-8 sm:py-10">{renderedBody}</div>
+            <div
+              className={`reading-surface reading-size-${reading.size} mx-auto w-full ${readingWidthClass} px-5 py-6 sm:px-8 sm:py-10`}
+            >
+              {renderedBody}
+            </div>
           </div>
           {sourcePanel}
         </div>
       ) : showRendered ? (
         <div className="min-h-0 flex-1 overflow-y-auto">
-          <div className="mx-auto w-full max-w-[46rem] px-5 py-6 sm:px-8 sm:py-10">{renderedBody}</div>
+          <div
+            className={`reading-surface reading-size-${reading.size} mx-auto w-full ${readingWidthClass} px-5 py-6 sm:px-8 sm:py-10`}
+          >
+            {renderedBody}
+          </div>
         </div>
       ) : showSource ? (
         <div className="flex min-h-0 flex-1 flex-col">{sourcePanel}</div>

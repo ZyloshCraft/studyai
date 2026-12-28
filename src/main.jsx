@@ -7,6 +7,7 @@ import './styles/index.css';
 import { RouterProvider } from './lib/router.jsx';
 import { ErrorBoundary } from './components/ErrorBoundary.jsx';
 import { ThemeProvider } from './context/ThemeContext.jsx';
+import { ReadingProvider } from './context/ReadingContext.jsx';
 import { ToastProvider } from './context/ToastContext.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
 import { SettingsProvider } from './context/SettingsContext.jsx';
@@ -24,21 +25,23 @@ createRoot(container).render(
   <StrictMode>
     <ErrorBoundary>
       <ThemeProvider>
-        <ToastProvider>
-          <AuthProvider>
-            <SettingsProvider>
-              <LibraryProvider>
-                <GamificationProvider>
-                  <UiProvider>
-                    <RouterProvider>
-                      <App />
-                    </RouterProvider>
-                  </UiProvider>
-                </GamificationProvider>
-              </LibraryProvider>
-            </SettingsProvider>
-          </AuthProvider>
-        </ToastProvider>
+        <ReadingProvider>
+          <ToastProvider>
+            <AuthProvider>
+              <SettingsProvider>
+                <LibraryProvider>
+                  <GamificationProvider>
+                    <UiProvider>
+                      <RouterProvider>
+                        <App />
+                      </RouterProvider>
+                    </UiProvider>
+                  </GamificationProvider>
+                </LibraryProvider>
+              </SettingsProvider>
+            </AuthProvider>
+          </ToastProvider>
+        </ReadingProvider>
       </ThemeProvider>
     </ErrorBoundary>
   </StrictMode>,

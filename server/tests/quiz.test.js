@@ -830,3 +830,71 @@ test('quiz : validations des requêtes, chapitre vide ou sans texte, listes et 4
     await ctx.stop();
   }
 });
+
+test('quiz : suppression d’une série, questions orphelines et révisions en cascade, erreurs 404/400', async (t) => {
+  const fixture = await setupQuiz(t);
+  const { ctx } = fixture;
+  try {
+    const doomed = await createQcmSession(fixture, { count: 5 });
+    const kept = await createQcmSession(fixture, { count: 5 });
+    const doomedQuestionIds = ctx.db
+      .prepare('SELECT question_id FROM quiz_session_questions WHERE session_id = ? ORDER BY position')
+      .all(doomed.id)
+      .map((row) => row.question_id);
+    const keptQuestionIds = ctx.db
+      .prepare('SELECT question_id FROM quiz_session_questions WHERE session_id = ? ORDER BY position')
+      .all(kept.id)
+      .map((row) => row.question_id);
+    assert.equal(doomedQuestionIds.length, 5);
+    assert.equal(keptQuestionIds.length, 5);
+
+    // Une mauvaise réponse crée une entrée de révision liée à la question ;
+    // un événement de révision est ajouté pour vérifier la cascade complète.
+    const wrong = await api(ctx, 'POST', `/api/quiz-sessions/${doomed.id}/questions/0/answer`, {
+      json: { answer: 0 },
+    });
+    assert.equal(wrong.status, 200, wrong.text);
+    const item = ctx.db.prepare('SELECT id, question_id FROM review_items').get();
+    assert.ok(item);
+    assert.equal(item.question_id, doomedQuestionIds[0]);
+    ctx.db
+      .prepare(
+        `INSERT INTO review_events (item_id, question_id, chapter_id, correct, reviewed_day)
+         VALUES (?, ?, ?, 0, '2026-01-15')`,
+      )
+      .run(item.id, item.question_id, fixture.chapterId);
+    assert.equal(ctx.db.prepare('SELECT COUNT(*) AS n FROM review_events').get().n, 1);
+
+    const deleted = await api(ctx, 'DELETE', `/api/quiz-sessions/${doomed.id}`);
+    assert.equal(deleted.status, 204);
+    assert.equal((await api(ctx, 'GET', `/api/quiz-sessions/${doomed.id}`)).status, 404);
+    assert.equal(
+      ctx.db.prepare('SELECT COUNT(*) AS n FROM quiz_session_questions WHERE session_id = ?').get(doomed.id).n,
+      0,
+    );
+    for (const questionId of doomedQuestionIds) {
+      assert.equal(ctx.db.prepare('SELECT COUNT(*) AS n FROM questions WHERE id = ?').get(questionId).n, 0);
+    }
+    assert.equal(ctx.db.prepare('SELECT COUNT(*) AS n FROM review_items').get().n, 0);
+    assert.equal(ctx.db.prepare('SELECT COUNT(*) AS n FROM review_events').get().n, 0);
+
+    // La seconde série et ses questions restent intactes.
+    const keptDetail = await api(ctx, 'GET', `/api/quiz-sessions/${kept.id}`);
+    assert.equal(keptDetail.status, 200);
+    assert.equal(keptDetail.data.questions.length, 5);
+    for (const questionId of keptQuestionIds) {
+      assert.equal(ctx.db.prepare('SELECT COUNT(*) AS n FROM questions WHERE id = ?').get(questionId).n, 1);
+    }
+    const list = await api(ctx, 'GET', `/api/chapters/${fixture.chapterId}/quiz-sessions`);
+    assert.equal(list.status, 200);
+    assert.deepEqual(
+      list.data.map((entry) => entry.id),
+      [kept.id],
+    );
+
+    assert.equal((await api(ctx, 'DELETE', `/api/quiz-sessions/${doomed.id}`)).status, 404);
+    assert.equal((await api(ctx, 'DELETE', '/api/quiz-sessions/abc')).status, 400);
+  } finally {
+    await ctx.stop();
+  }
+});

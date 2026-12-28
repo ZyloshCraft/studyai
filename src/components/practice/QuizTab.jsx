@@ -11,6 +11,7 @@ import {
   Pilcrow,
   RefreshCw,
   RotateCcw,
+  Trash2,
   Trophy,
   X,
   XCircle,
@@ -27,8 +28,10 @@ import {
   difficultyLabel,
   quizKindLabel,
 } from '../../lib/practice.js';
-import { formatDateTime } from '../../lib/format.js';
+import { formatDateTime, pluralize } from '../../lib/format.js';
 import { useGamification } from '../../context/GamificationContext.jsx';
+import { useToast } from '../../context/ToastContext.jsx';
+import { useUi } from '../../context/UiContext.jsx';
 import { useCtrlEnter } from '../../hooks/useCtrlEnter.js';
 import { MarkdownView } from '../MarkdownView.jsx';
 import { GenerationBadge } from '../GenerationBadge.jsx';
@@ -154,6 +157,8 @@ function ReviewCard({ question }) {
  */
 export function QuizTab({ chapterId, resources, presetResourceIds, allowedKinds, initialKind, active = true }) {
   const gamification = useGamification();
+  const toast = useToast();
+  const ui = useUi();
   const answerInputId = useId();
 
   const [kind, setKind] = useState(initialKind);
@@ -281,6 +286,33 @@ export function QuizTab({ chapterId, resources, presetResourceIds, allowedKinds,
     setFormError(null);
     loadHistory({ silent: true });
   };
+
+  const confirmDeleteQuizSession = useCallback(
+    (target) => {
+      if (!target) return;
+      const isCurrent = session?.id === target.id;
+      const questionCount = target.questionCount ?? target.questions?.length ?? 0;
+      ui.openConfirm({
+        title: 'Supprimer la série',
+        message: `Supprimer définitivement cette série « ${quizKindLabel(target.kind)} · ${difficultyLabel(target.difficulty)} » ?`,
+        details: `${pluralize(questionCount, 'question')} et les révisions associées seront supprimées. Action irréversible.`,
+        confirmLabel: 'Supprimer la série',
+        onConfirm: async () => {
+          await api.deleteQuizSession(target.id);
+          toast.success('Série supprimée', 'La série et ses questions ont été supprimées.');
+          if (isCurrent) {
+            setSession(null);
+            setPosition(0);
+            setFilter('all');
+            resetInputs();
+            setFormError(null);
+          }
+          loadHistory({ silent: true });
+        },
+      });
+    },
+    [session, ui, toast, loadHistory],
+  );
 
   const questions = session?.questions ?? [];
   const safePosition = Math.min(Math.max(position, 0), Math.max(0, questions.length - 1));
@@ -656,12 +688,12 @@ export function QuizTab({ chapterId, resources, presetResourceIds, allowedKinds,
                   {visibleHistory.map((item) => {
                     const completed = item.status === 'completed';
                     return (
-                      <li key={item.id}>
+                      <li key={item.id} className="flex items-stretch gap-1">
                         <button
                           type="button"
                           onClick={() => openSession(item.id)}
                           disabled={openingId !== null}
-                          className="flex min-h-12 w-full items-center justify-between gap-3 rounded-lg border border-line bg-canvas/40 px-3 py-3 text-left transition-colors hover:border-accent/60 disabled:opacity-60"
+                          className="flex min-h-12 min-w-0 flex-1 items-center justify-between gap-3 rounded-lg border border-line bg-canvas/40 px-3 py-3 text-left transition-colors hover:border-accent/60 disabled:opacity-60"
                         >
                           <span className="min-w-0">
                             <span className="flex flex-wrap items-center gap-1.5">
@@ -691,6 +723,16 @@ export function QuizTab({ chapterId, resources, presetResourceIds, allowedKinds,
                               <ChevronRight size={16} className="text-dim" aria-hidden="true" />
                             )}
                           </span>
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-icon btn-sm shrink-0 self-center text-dim hover:text-danger"
+                          onClick={() => confirmDeleteQuizSession(item)}
+                          disabled={openingId !== null}
+                          aria-label={`Supprimer la série de ${quizKindLabel(item.kind).toLowerCase()}`}
+                          title="Supprimer la série"
+                        >
+                          <Trash2 size={16} aria-hidden="true" />
                         </button>
                       </li>
                     );
@@ -727,11 +769,22 @@ export function QuizTab({ chapterId, resources, presetResourceIds, allowedKinds,
               <ArrowLeft size={16} aria-hidden="true" />
               Retour aux séries
             </button>
-            <GenerationBadge
-              generation={session.generation}
-              report={Boolean(session.generation)}
-              className="max-w-[17rem]"
-            />
+            <div className="flex items-center gap-2">
+              <GenerationBadge
+                generation={session.generation}
+                report={Boolean(session.generation)}
+                className="max-w-[17rem]"
+              />
+              <button
+                type="button"
+                className="btn btn-ghost btn-icon btn-sm text-muted hover:text-danger"
+                onClick={() => confirmDeleteQuizSession(session)}
+                aria-label="Supprimer la série"
+                title="Supprimer la série"
+              >
+                <Trash2 size={16} aria-hidden="true" />
+              </button>
+            </div>
           </div>
 
           <section className="panel p-4">
@@ -887,11 +940,23 @@ export function QuizTab({ chapterId, resources, presetResourceIds, allowedKinds,
             <ArrowLeft size={16} aria-hidden="true" />
             Retour aux séries
           </button>
-          <GenerationBadge
-            generation={session.generation}
-            report={Boolean(session.generation)}
-            className="max-w-[17rem]"
-          />
+          <div className="flex items-center gap-2">
+            <GenerationBadge
+              generation={session.generation}
+              report={Boolean(session.generation)}
+              className="max-w-[17rem]"
+            />
+            <button
+              type="button"
+              className="btn btn-ghost btn-icon btn-sm text-muted hover:text-danger"
+              onClick={() => confirmDeleteQuizSession(session)}
+              disabled={answering || finishing}
+              aria-label="Supprimer la série"
+              title="Supprimer la série"
+            >
+              <Trash2 size={16} aria-hidden="true" />
+            </button>
+          </div>
         </div>
 
         <section className="panel p-4">

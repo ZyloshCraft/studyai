@@ -11,6 +11,7 @@ import {
   RefreshCw,
   Repeat,
   Target,
+  Trash2,
   X,
   Zap,
 } from 'lucide-react';
@@ -32,6 +33,8 @@ import {
 import { formatBytes, formatDateTime, pluralize } from '../../lib/format.js';
 import { useGamification } from '../../context/GamificationContext.jsx';
 import { useSettings } from '../../context/SettingsContext.jsx';
+import { useToast } from '../../context/ToastContext.jsx';
+import { useUi } from '../../context/UiContext.jsx';
 import { useCtrlEnter } from '../../hooks/useCtrlEnter.js';
 import { GenerationBadge } from '../GenerationBadge.jsx';
 import { MarkdownView } from '../MarkdownView.jsx';
@@ -59,6 +62,8 @@ function originLabel(origin) {
 export function ExercisesTab({ chapterId, resources, presetResourceIds, active = true }) {
   const gamification = useGamification();
   const { ai, status: aiStatus } = useSettings();
+  const toast = useToast();
+  const ui = useUi();
   const visionReady = canUseVision(ai);
   const answerId = useId();
   const focusId = useId();
@@ -236,6 +241,36 @@ export function ExercisesTab({ chapterId, resources, presetResourceIds, active =
     clearCopy();
     loadHistory({ silent: true });
   };
+
+  const confirmDeleteExercise = useCallback(
+    (target) => {
+      if (!target || correctingRef.current || similarRef.current) return;
+      const isCurrent = exercise?.id === target.id;
+      ui.openConfirm({
+        title: 'Supprimer l’exercice',
+        message: `Supprimer définitivement « ${target.title} » ?`,
+        details: `Les copies corrigées (${pluralize(target.submissionsCount ?? 0, 'copie')}) et les photos de brouillon seront supprimées. Action irréversible.`,
+        confirmLabel: 'Supprimer l’exercice',
+        onConfirm: async () => {
+          await api.deleteExercise(target.id);
+          toast.success('Exercice supprimé', `« ${target.title} » a été supprimé.`);
+          if (isCurrent) {
+            setExercise(null);
+            setLiveExercise({ exerciseId: null, generation: null });
+            setLiveCorrection({ submissionId: null, generation: null });
+            setFocusText('');
+            setFocusError(null);
+            setSimilarError(null);
+            setActionError(null);
+            setLastXp(0);
+            clearCopy();
+          }
+          loadHistory({ silent: true });
+        },
+      });
+    },
+    [exercise, ui, toast, loadHistory],
+  );
 
   const submitAnswer = async () => {
     if (!exercise || correctingRef.current) return;
@@ -476,12 +511,12 @@ export function ExercisesTab({ chapterId, resources, presetResourceIds, active =
               {history.items.length > 0 ? (
                 <ul className="space-y-1.5">
                   {history.items.map((item) => (
-                    <li key={item.id}>
+                    <li key={item.id} className="flex items-stretch gap-1">
                       <button
                         type="button"
                         onClick={() => openExercise(item.id)}
                         disabled={openingId !== null}
-                        className="flex min-h-12 w-full items-center justify-between gap-3 rounded-lg border border-line bg-canvas/40 px-3 py-3 text-left transition-colors hover:border-accent/60 disabled:opacity-60"
+                        className="flex min-h-12 min-w-0 flex-1 items-center justify-between gap-3 rounded-lg border border-line bg-canvas/40 px-3 py-3 text-left transition-colors hover:border-accent/60 disabled:opacity-60"
                       >
                         <span className="min-w-0">
                           <span className="flex flex-wrap items-center gap-1.5">
@@ -510,6 +545,16 @@ export function ExercisesTab({ chapterId, resources, presetResourceIds, active =
                           )}
                         </span>
                       </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-icon btn-sm shrink-0 self-center text-dim hover:text-danger"
+                        onClick={() => confirmDeleteExercise(item)}
+                        disabled={openingId !== null}
+                        aria-label={`Supprimer l’exercice ${item.title}`}
+                        title="Supprimer l’exercice"
+                      >
+                        <Trash2 size={16} aria-hidden="true" />
+                      </button>
                     </li>
                   ))}
                 </ul>
@@ -533,11 +578,23 @@ export function ExercisesTab({ chapterId, resources, presetResourceIds, active =
             <ArrowLeft size={16} aria-hidden="true" />
             Retour aux exercices
           </button>
-          <GenerationBadge
-            generation={latestLiveGeneration}
-            report={Boolean(latestLiveGeneration)}
-            className="max-w-[17rem]"
-          />
+          <div className="flex items-center gap-2">
+            <GenerationBadge
+              generation={latestLiveGeneration}
+              report={Boolean(latestLiveGeneration)}
+              className="max-w-[17rem]"
+            />
+            <button
+              type="button"
+              className="btn btn-ghost btn-icon btn-sm text-muted hover:text-danger"
+              onClick={() => confirmDeleteExercise(exercise)}
+              disabled={busy}
+              aria-label={`Supprimer l’exercice ${exercise.title}`}
+              title="Supprimer l’exercice"
+            >
+              <Trash2 size={16} aria-hidden="true" />
+            </button>
+          </div>
         </div>
 
         <section className="panel p-4">

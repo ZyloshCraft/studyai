@@ -7,6 +7,9 @@ import {
   CheckCircle2,
   ChevronRight,
   CircleDot,
+  Code2,
+  Columns2,
+  Eye,
   Globe,
   KeyRound,
   Loader2,
@@ -24,6 +27,12 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
+import {
+  READING_MODES,
+  READING_SIZES,
+  READING_WIDTHS,
+  useReading,
+} from '../context/ReadingContext.jsx';
 import { useSettings } from '../context/SettingsContext.jsx';
 import { useTheme } from '../context/ThemeContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
@@ -48,6 +57,8 @@ const APPEARANCE_OPTIONS = [
   { value: 'dark', label: 'Sombre', hint: 'Confort visuel le soir.', icon: Moon },
   { value: 'system', label: 'Système', hint: 'Suit le réglage de l’appareil.', icon: Monitor },
 ];
+
+const READING_MODE_ICONS = { rendered: Eye, source: Code2, split: Columns2 };
 
 function draftFromAi(ai) {
   const providers = {};
@@ -111,12 +122,12 @@ function SavedStatusChip({ provider }) {
 }
 
 function AppearanceSection() {
-  const { theme, setTheme } = useTheme();
+  const { theme, setTheme, reduceMotion, setReduceMotion } = useTheme();
 
   return (
     <section aria-label="Apparence">
       <h2 className="section-title">Apparence</h2>
-      <p className="mt-1 text-sm text-muted">Choisissez le thème de l’interface.</p>
+      <p className="mt-1 text-sm text-muted">Choisissez le thème et le niveau d’animation de l’interface.</p>
 
       <div role="radiogroup" aria-label="Thème" className="mt-4 divide-y divide-line border-y border-line">
         {APPEARANCE_OPTIONS.map((option) => {
@@ -151,6 +162,150 @@ function AppearanceSection() {
             </label>
           );
         })}
+      </div>
+
+      <div className="mt-6 rounded-xl border border-line bg-panel px-4 py-3">
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-fg">Réduire les animations</p>
+            <p className="mt-0.5 text-xs leading-relaxed text-dim">
+              Supprime les transitions, glissements et animations décoratives.
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={reduceMotion}
+            aria-label="Réduire les animations"
+            className={`switch ${reduceMotion ? 'is-on' : ''}`}
+            onClick={() => setReduceMotion(!reduceMotion)}
+          >
+            <span className="switch-track" aria-hidden="true">
+              <span className="switch-thumb" />
+            </span>
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function ReadingSection() {
+  const { reading, setReading, resetReading } = useReading();
+  const activeMode = READING_MODES.find((option) => option.value === reading.mode) ?? READING_MODES[0];
+  const activeSize = READING_SIZES.find((option) => option.value === reading.size) ?? READING_SIZES[1];
+  const activeWidth = READING_WIDTHS.find((option) => option.value === reading.width) ?? READING_WIDTHS[0];
+  const isDefault =
+    reading.mode === 'rendered' && reading.size === 'normal' && reading.width === 'comfortable';
+
+  return (
+    <section aria-label="Lecture">
+      <h2 className="section-title">Lecture</h2>
+      <p className="mt-1 text-sm text-muted">Réglages du lecteur de cours, mémorisés sur cet appareil.</p>
+
+      <div className="mt-6">
+        <h3 className="text-sm font-medium text-fg">Mode d’ouverture d’un cours</h3>
+        <div
+          role="radiogroup"
+          aria-label="Mode d’ouverture d’un cours"
+          className="mt-2 divide-y divide-line border-y border-line"
+        >
+          {READING_MODES.map((option) => {
+            const Icon = READING_MODE_ICONS[option.value];
+            const checked = reading.mode === option.value;
+            return (
+              <label
+                key={option.value}
+                className="flex min-h-16 cursor-pointer items-center gap-3 py-3 transition-colors hover:bg-surface/40"
+              >
+                <span
+                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-colors ${
+                    checked ? 'bg-accent-soft text-accent' : 'bg-surface text-dim'
+                  }`}
+                  aria-hidden="true"
+                >
+                  <Icon size={18} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-medium text-fg">{option.label}</span>
+                  <span className="mt-0.5 block text-xs text-dim">{option.hint}</span>
+                </span>
+                <input
+                  type="radio"
+                  name="studyai-reading-mode"
+                  value={option.value}
+                  checked={checked}
+                  onChange={() => setReading({ mode: option.value })}
+                  className="h-5 w-5 shrink-0 accent-[var(--color-accent)]"
+                  aria-label={option.label}
+                />
+              </label>
+            );
+          })}
+        </div>
+        <p className="mt-2 text-xs leading-relaxed text-muted">{activeMode.hint}</p>
+      </div>
+
+      <div className="mt-6">
+        <h3 className="text-sm font-medium text-fg">Taille du texte</h3>
+        <div
+          role="group"
+          aria-label="Taille du texte de lecture"
+          className="segmented mt-2 sm:max-w-md"
+        >
+          {READING_SIZES.map((option) => {
+            const active = reading.size === option.value;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setReading({ size: option.value })}
+                className={`segmented-item ${active ? 'is-active' : ''}`}
+              >
+                {option.label}
+              </button>
+            );
+          })}
+        </div>
+        <p className="mt-2 text-xs leading-relaxed text-muted">{activeSize.hint}</p>
+      </div>
+
+      <div className="mt-6">
+        <h3 className="text-sm font-medium text-fg">Largeur de lecture</h3>
+        <div
+          role="group"
+          aria-label="Largeur de lecture"
+          className="segmented mt-2 sm:max-w-md"
+        >
+          {READING_WIDTHS.map((option) => {
+            const active = reading.width === option.value;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setReading({ width: option.value })}
+                className={`segmented-item ${active ? 'is-active' : ''}`}
+              >
+                {option.label}
+              </button>
+            );
+          })}
+        </div>
+        <p className="mt-2 text-xs leading-relaxed text-muted">{activeWidth.hint}</p>
+      </div>
+
+      <div className="mt-6 border-t border-line pt-4">
+        <button
+          type="button"
+          className="btn btn-sm"
+          onClick={resetReading}
+          disabled={isDefault}
+        >
+          <RotateCcw size={16} aria-hidden="true" />
+          Réinitialiser les réglages de lecture
+        </button>
       </div>
     </section>
   );
@@ -854,7 +1009,8 @@ export function SettingsPage() {
   const tabs = useMemo(() => {
     const list = [
       { id: 'ia', label: 'IA' },
-      { id: 'appearance', label: 'Apparence' },
+      { id: 'reading', label: 'Lecture' },
+      { id: 'appearance', label: 'Thème' },
     ];
     if (required) list.push({ id: 'account', label: 'Compte' });
     return list;
@@ -915,6 +1071,15 @@ export function SettingsPage() {
         hidden={activeTab !== 'ia'}
       >
         <AiSettingsPanel />
+      </div>
+
+      <div
+        role="tabpanel"
+        id="settings-panel-reading"
+        aria-labelledby="settings-tab-reading"
+        hidden={activeTab !== 'reading'}
+      >
+        <ReadingSection />
       </div>
 
       <div

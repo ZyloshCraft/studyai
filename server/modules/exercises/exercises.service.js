@@ -100,6 +100,23 @@ export function getExercise(db, rawId) {
   return { ...mapExerciseRow(row, submissions), submissions };
 }
 
+/** Supprime un exercice, ses copies et les photos de brouillon devenues inutiles. */
+export function deleteExercise(db, uploadsDir, rawId) {
+  const id = parseId(rawId);
+  const row = db.prepare('SELECT id FROM exercises WHERE id = ?').get(id);
+  if (!row) throw HttpError.notFound('Exercice introuvable.');
+
+  const images = db
+    .prepare(
+      'SELECT answer_image AS name FROM exercise_submissions WHERE exercise_id = ? AND answer_image IS NOT NULL',
+    )
+    .all(id)
+    .map((entry) => entry.name);
+
+  db.prepare('DELETE FROM exercises WHERE id = ?').run(id);
+  removeStoredFilesIfUnused(db, uploadsDir, images);
+}
+
 export function listExercises(db, rawChapterId) {
   const chapter = assertChapter(db, rawChapterId);
   const rows = db

@@ -3,6 +3,7 @@ import {
   answerQuizQuestion,
   completeQuizSession,
   createQuizSession,
+  deleteQuizSession,
   getQuizSession,
   listQuizSessions,
 } from './quiz.service.js';
@@ -20,6 +21,11 @@ export function createQuizRouter(db) {
 
   router.get('/quiz-sessions/:id', (req, res) => {
     res.json(getQuizSession(db, req.params.id));
+  });
+
+  router.delete('/quiz-sessions/:id', (req, res) => {
+    deleteQuizSession(db, req.params.id);
+    res.status(204).end();
   });
 
   router.post('/quiz-sessions/:id/complete', (req, res) => {

@@ -5,6 +5,7 @@ import { MAX_UPLOAD_BYTES } from '../resources/text-extraction.js';
 import {
   createExercise,
   createSimilarExercise,
+  deleteExercise,
   getExercise,
   getSubmissionImageInfo,
   listExercises,
@@ -49,6 +50,11 @@ export function createExercisesRouter(db, uploadsDir) {
 
   router.get('/exercises/:id', (req, res) => {
     res.json(getExercise(db, req.params.id));
+  });
+
+  router.delete('/exercises/:id', (req, res) => {
+    deleteExercise(db, uploadsDir, req.params.id);
+    res.status(204).end();
   });
 
   router.post('/exercises/:id/similar', async (req, res) => {

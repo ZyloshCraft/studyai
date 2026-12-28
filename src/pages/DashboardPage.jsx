@@ -5,8 +5,10 @@ import {
   Flame,
   FolderPlus,
   Library,
+  Pencil,
   Play,
   Plus,
+  Trash2,
   Trophy,
   Upload,
 } from 'lucide-react';
@@ -15,6 +17,7 @@ import { api } from '../lib/api.js';
 import { useLibrary } from '../context/LibraryContext.jsx';
 import { useGamification } from '../context/GamificationContext.jsx';
 import { useUi } from '../context/UiContext.jsx';
+import { useLibraryActions } from '../hooks/useLibraryActions.js';
 import { LibraryFallback, PageContainer } from '../components/Page.jsx';
 import { EmptyState } from '../components/States.jsx';
 import { ActionMenu } from '../components/ActionMenu.jsx';
@@ -33,6 +36,7 @@ export function DashboardPage() {
   const { subjects, status, version } = useLibrary();
   const { summary: progress } = useGamification();
   const ui = useUi();
+  const actions = useLibraryActions();
   const recents = useRecents();
   const [dueCount, setDueCount] = useState(0);
   const [progressOpen, setProgressOpen] = useState(false);
@@ -159,10 +163,10 @@ export function DashboardPage() {
                 0,
               );
               return (
-                <li key={subject.id}>
+                <li key={subject.id} className="flex items-center gap-1 py-0.5">
                   <Link
                     to={`/subjects/${subject.id}`}
-                    className="group flex min-h-16 items-center justify-between gap-3 px-1 py-3 transition-colors hover:bg-surface/50"
+                    className="group flex min-h-16 min-w-0 flex-1 items-center justify-between gap-3 rounded-lg px-2 py-3 transition-colors hover:bg-surface/50"
                     title={subject.name}
                   >
                     <span className="min-w-0">
@@ -179,6 +183,22 @@ export function DashboardPage() {
                       aria-hidden="true"
                     />
                   </Link>
+                  <ActionMenu
+                    label={`Actions pour ${subject.name}`}
+                    items={[
+                      {
+                        label: 'Renommer',
+                        icon: Pencil,
+                        onSelect: () => ui.openSubjectModal(subject),
+                      },
+                      {
+                        label: 'Supprimer',
+                        icon: Trash2,
+                        danger: true,
+                        onSelect: () => actions.confirmDeleteSubject(subject),
+                      },
+                    ]}
+                  />
                 </li>
               );
             })}

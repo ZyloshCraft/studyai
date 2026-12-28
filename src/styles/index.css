@@ -741,6 +741,16 @@ html.dark .panel-raised {
   }
 }
 
+/* Réglage explicite « Réduire les animations » (Réglages › Apparence). */
+html.reduce-motion *,
+html.reduce-motion *::before,
+html.reduce-motion *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+
 /* ── Confort tactile mobile / tablette ──────────────────────────── */
 
 @media (max-width: 1023px) {
@@ -906,6 +916,33 @@ html.dark .panel-raised {
   font-weight: 400;
   line-height: 1.75;
   overflow-wrap: anywhere;
+}
+
+/* Tailles de lecture (Réglages › Lecture). */
+.reading-size-compact .prose-study {
+  font-size: 0.9375rem;
+  line-height: 1.65;
+}
+
+.reading-size-large .prose-study {
+  font-size: 1.25rem;
+  line-height: 1.82;
+}
+
+.reading-size-large .prose-study h1 {
+  font-size: 2.15rem;
+}
+
+.reading-size-large .prose-study h2 {
+  font-size: 1.6rem;
+}
+
+.reading-size-large .prose-study h3 {
+  font-size: 1.32rem;
+}
+
+.reading-size-large .prose-study table {
+  font-size: 0.96rem;
 }
 
 .prose-study > :first-child {

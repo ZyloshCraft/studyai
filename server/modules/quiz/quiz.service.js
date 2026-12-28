@@ -441,6 +441,30 @@ export function listQuizSessions(db, rawChapterId) {
     .map(mapSessionSummary);
 }
 
+/**
+ * Supprime une série de quiz ainsi que les questions générées qui n'appartiennent
+ * qu'à elle (leurs entrées de révision sont supprimées en cascade).
+ */
+export function deleteQuizSession(db, rawId) {
+  const id = parseId(rawId);
+  const session = db.prepare('SELECT id FROM quiz_sessions WHERE id = ?').get(id);
+  if (!session) throw HttpError.notFound('Série de quiz introuvable.');
+
+  transaction(db, () => {
+    const questionIds = db
+      .prepare('SELECT question_id FROM quiz_session_questions WHERE session_id = ?')
+      .all(id)
+      .map((row) => row.question_id);
+    db.prepare('DELETE FROM quiz_sessions WHERE id = ?').run(id);
+    const deleteOrphan = db.prepare(
+      `DELETE FROM questions
+       WHERE id = ?
+         AND NOT EXISTS (SELECT 1 FROM quiz_session_questions WHERE question_id = questions.id)`,
+    );
+    for (const questionId of questionIds) deleteOrphan.run(questionId);
+  });
+}
+
 export function buildQuestionFeedback(question, { answered, userAnswerDisplay, isCorrect, semantic = false } = {}) {
   const isChoice = question.type === 'qcm' || question.type === 'true_false';
   const expected = isChoice

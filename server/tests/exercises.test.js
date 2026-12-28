@@ -723,3 +723,50 @@ test('exercices : suppression de la matière, nettoyage des photos et liste blan
     await ctx.stop();
   }
 });
+
+test('exercices : suppression d’un exercice, copies et photo nettoyées, erreurs 404/400', async (t) => {
+  const fixture = await setupExercises(t);
+  const { ctx, mock } = fixture;
+  try {
+    const doomed = await createExercise(fixture);
+    const kept = await createExercise(fixture, SIMILAR_PAYLOAD);
+    mock.json('openrouter', gradingPayload());
+    const submitted = await api(ctx, 'POST', `/api/exercises/${doomed.id}/submissions`, {
+      form: imageForm({
+        answerText: 'Photo avant suppression de l’exercice.',
+        image: { buffer: TINY_PNG, filename: 'brouillon.png' },
+      }),
+    });
+    assert.equal(submitted.status, 201, submitted.text);
+    const storedName = ctx.db
+      .prepare('SELECT answer_image FROM exercise_submissions WHERE id = ?')
+      .get(submitted.data.submission.id).answer_image;
+    const storedPath = path.join(ctx.uploadsDir, storedName);
+    assert.equal(fs.existsSync(storedPath), true);
+    assert.equal(ctx.db.prepare('SELECT COUNT(*) AS n FROM exercise_submissions').get().n, 1);
+
+    const deleted = await api(ctx, 'DELETE', `/api/exercises/${doomed.id}`);
+    assert.equal(deleted.status, 204);
+    assert.equal(ctx.db.prepare('SELECT COUNT(*) AS n FROM exercises WHERE id = ?').get(doomed.id).n, 0);
+    assert.equal(ctx.db.prepare('SELECT COUNT(*) AS n FROM exercise_submissions').get().n, 0);
+    assert.equal(fs.existsSync(storedPath), false);
+    assert.deepEqual(listUploadFiles(ctx), []);
+    assert.equal((await api(ctx, 'GET', `/api/exercises/${doomed.id}`)).status, 404);
+
+    // L’autre exercice et la ressource du chapitre restent intacts.
+    const keptDetail = await api(ctx, 'GET', `/api/exercises/${kept.id}`);
+    assert.equal(keptDetail.status, 200);
+    assert.equal(keptDetail.data.title, SIMILAR_PAYLOAD.title);
+    const list = await api(ctx, 'GET', `/api/chapters/${fixture.chapterId}/exercises`);
+    assert.equal(list.status, 200);
+    assert.deepEqual(
+      list.data.map((item) => item.id),
+      [kept.id],
+    );
+
+    assert.equal((await api(ctx, 'DELETE', `/api/exercises/${doomed.id}`)).status, 404);
+    assert.equal((await api(ctx, 'DELETE', '/api/exercises/abc')).status, 400);
+  } finally {
+    await ctx.stop();
+  }
+});

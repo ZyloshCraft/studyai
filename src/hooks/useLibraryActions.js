@@ -46,7 +46,7 @@ export function useLibraryActions() {
       ui.openConfirm({
         title: 'Supprimer la matière',
         message: `Supprimer définitivement « ${subject.name} » ?`,
-        details: `${pluralize(chapters, 'chapitre')} et ${pluralize(resources, 'ressource')} seront supprimés, ainsi que les fichiers importés. Action irréversible.`,
+        details: `${pluralize(chapters, 'chapitre')} et ${pluralize(resources, 'ressource')} seront supprimés, avec les exercices, séries de quiz, révisions et fichiers importés associés. Action irréversible.`,
         confirmLabel: 'Supprimer la matière',
         onConfirm: async () => {
           await api.deleteSubject(subject.id);
@@ -68,7 +68,7 @@ export function useLibraryActions() {
       ui.openConfirm({
         title: 'Supprimer le chapitre',
         message: `Supprimer définitivement le chapitre « ${chapter.title} » ?`,
-        details: `${pluralize(resources, 'ressource')} ${resources > 1 ? 'seront supprimées' : 'sera supprimée'}, ainsi que les fichiers importés. Action irréversible.`,
+        details: `${pluralize(resources, 'ressource')} ${resources > 1 ? 'seront supprimées' : 'sera supprimée'}, avec les exercices, séries de quiz, révisions et fichiers importés associés. Action irréversible.`,
         confirmLabel: 'Supprimer le chapitre',
         onConfirm: async () => {
           await api.deleteChapter(chapter.id);

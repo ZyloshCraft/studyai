@@ -105,6 +105,7 @@ export const api = {
   createQuizSession: (chapterId, payload) =>
     request(`/chapters/${chapterId}/quiz-sessions`, { method: 'POST', body: payload }),
   getQuizSession: (id) => request(`/quiz-sessions/${id}`),
+  deleteQuizSession: (id) => request(`/quiz-sessions/${id}`, { method: 'DELETE' }),
   answerQuizQuestion: (sessionId, position, payload) =>
     request(`/quiz-sessions/${sessionId}/questions/${position}/answer`, { method: 'POST', body: payload }),
   completeQuizSession: (sessionId) =>
@@ -118,6 +119,7 @@ export const api = {
   createExercise: (chapterId, payload) =>
     request(`/chapters/${chapterId}/exercises`, { method: 'POST', body: payload }),
   getExercise: (id) => request(`/exercises/${id}`),
+  deleteExercise: (id) => request(`/exercises/${id}`, { method: 'DELETE' }),
   createSimilarExercise: (id, payload = {}) =>
     request(`/exercises/${id}/similar`, { method: 'POST', body: payload }),
   submitExercise: (id, payload) => request(`/exercises/${id}/submissions`, { method: 'POST', body: payload }),
