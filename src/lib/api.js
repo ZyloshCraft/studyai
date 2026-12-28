@@ -1,4 +1,5 @@
 const API_BASE = '/api';
+const API_CACHE_PREFIX = 'studyai-api-';
 
 /** Erreur d'API normalisée (message français prêt à afficher). */
 export class ApiError extends Error {
@@ -11,7 +12,41 @@ export class ApiError extends Error {
   }
 }
 
-async function request(path, { method = 'GET', body, signal } = {}) {
+/**
+ * Purge le cache hors ligne des réponses API (déconnexion ou 401) :
+ * les données de la session précédente ne doivent pas rester consultables.
+ */
+export async function clearApiCache() {
+  try {
+    if (typeof caches !== 'undefined') {
+      const keys = await caches.keys();
+      await Promise.all(
+        keys.filter((key) => key.startsWith(API_CACHE_PREFIX)).map((key) => caches.delete(key)),
+      );
+    }
+  } catch {
+    // Cache indisponible (navigation privée, navigateur sans Cache API) : rien à purger.
+  }
+  try {
+    if (typeof navigator !== 'undefined' && navigator.serviceWorker?.controller) {
+      navigator.serviceWorker.controller.postMessage({ type: 'CLEAR_API_CACHE' });
+    }
+  } catch {
+    // Aucun service worker actif : le cache est déjà purgé ci-dessus s'il existait.
+  }
+}
+
+function notifyOfflineResponse(path) {
+  try {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('studyai:offline-response', { detail: { path } }));
+    }
+  } catch {
+    // Événement personnalisé indisponible : la bannière hors ligne repose sur navigator.onLine.
+  }
+}
+
+async function request(path, { method = 'GET', body, signal, keepalive = false } = {}) {
   const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
   const headers = { Accept: 'application/json' };
   let payload;
@@ -25,13 +60,23 @@ async function request(path, { method = 'GET', body, signal } = {}) {
 
   let response;
   try {
-    response = await fetch(`${API_BASE}${path}`, { method, headers, body: payload, signal });
+    response = await fetch(`${API_BASE}${path}`, {
+      method,
+      headers,
+      body: payload,
+      signal,
+      ...(keepalive ? { keepalive: true } : {}),
+    });
   } catch (error) {
     if (error?.name === 'AbortError') throw error;
     throw new ApiError(
       'Serveur injoignable. Vérifiez votre connexion puis réessayez.',
       { status: 0, code: 'NETWORK_ERROR' },
     );
+  }
+
+  if (method === 'GET' && response.headers?.get?.('X-StudyAI-Offline') === '1') {
+    notifyOfflineResponse(path);
   }
 
   const text = await response.text();
@@ -46,6 +91,7 @@ async function request(path, { method = 'GET', body, signal } = {}) {
 
   if (!response.ok) {
     if (response.status === 401 && !path.startsWith('/auth/') && typeof window !== 'undefined') {
+      clearApiCache();
       window.dispatchEvent(new CustomEvent('studyai:auth-required'));
     }
     const message = data?.error?.message || `Erreur HTTP ${response.status}.`;
@@ -89,6 +135,19 @@ export const api = {
   deleteResource: (id) => request(`/resources/${id}`, { method: 'DELETE' }),
   reorderResources: (chapterId, ids) =>
     request('/resources/reorder', { method: 'PUT', body: { chapterId, ids } }),
+
+  getResourceProgress: (id) => request(`/resources/${id}/progress`),
+  saveResourceProgress: (id, payload, { keepalive = false } = {}) =>
+    request(`/resources/${id}/progress`, { method: 'PUT', body: payload, keepalive }),
+
+  listTrash: () => request('/trash'),
+  restoreTrashItem: (type, id) =>
+    request(`/trash/${encodeURIComponent(type)}/${encodeURIComponent(id)}/restore`, { method: 'POST' }),
+  purgeTrashItem: (type, id) =>
+    request(`/trash/${encodeURIComponent(type)}/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  emptyTrash: () => request('/trash', { method: 'DELETE' }),
+
+  getStats: () => request('/stats'),
 
   getAiSettings: () => request('/settings/ai'),
   updateAiSettings: (payload) => request('/settings/ai', { method: 'PUT', body: payload }),

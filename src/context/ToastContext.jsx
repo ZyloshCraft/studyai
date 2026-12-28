@@ -45,12 +45,16 @@ export function ToastProvider({ children }) {
   }, []);
 
   const push = useCallback(
-    ({ type = 'info', title = '', message = '', duration }) => {
+    ({ type = 'info', title = '', message = '', duration, action = null }) => {
       const id = nextId.current;
       nextId.current += 1;
-      const entry = { id, type, title, message };
+      const safeAction =
+        action && typeof action.onClick === 'function' && typeof action.label === 'string' && action.label.trim()
+          ? { label: action.label.trim(), onClick: action.onClick }
+          : null;
+      const entry = { id, type, title, message, action: safeAction };
       setToasts((previous) => [...previous.slice(-3), entry]);
-      const delay = duration ?? (type === 'error' ? 9000 : 5000);
+      const delay = duration ?? (type === 'error' ? 9000 : safeAction ? 8000 : 5000);
       const timer = setTimeout(() => remove(id), delay);
       timers.current.set(id, timer);
       return id;
@@ -70,10 +74,10 @@ export function ToastProvider({ children }) {
     () => ({
       push,
       remove,
-      success: (title, message) => push({ type: 'success', title, message }),
-      error: (title, message) => push({ type: 'error', title, message }),
-      warning: (title, message) => push({ type: 'warning', title, message }),
-      info: (title, message) => push({ type: 'info', title, message }),
+      success: (title, message, options = {}) => push({ ...options, type: 'success', title, message }),
+      error: (title, message, options = {}) => push({ ...options, type: 'error', title, message }),
+      warning: (title, message, options = {}) => push({ ...options, type: 'warning', title, message }),
+      info: (title, message, options = {}) => push({ ...options, type: 'info', title, message }),
     }),
     [push, remove],
   );
@@ -103,11 +107,28 @@ export function ToastProvider({ children }) {
                 {item.message ? (
                   <p className="mt-0.5 text-dense leading-snug break-words text-fg">{item.message}</p>
                 ) : null}
+                {item.action ? (
+                  <button
+                    type="button"
+                    className="btn btn-sm mt-2"
+                    onClick={() => {
+                      const run = item.action.onClick;
+                      remove(item.id);
+                      try {
+                        run();
+                      } catch {
+                        // L'action de notification est superficielle : une erreur ne doit pas bloquer l'interface.
+                      }
+                    }}
+                  >
+                    {item.action.label}
+                  </button>
+                ) : null}
               </div>
               <button
                 type="button"
                 onClick={() => remove(item.id)}
-                className="shrink-0 p-0.5 text-dim transition-colors hover:text-fg"
+                className="-mt-1 -mr-1 shrink-0 rounded-lg p-2 text-dim transition-colors hover:text-fg"
                 aria-label="Fermer la notification"
               >
                 <X size={16} aria-hidden="true" />

@@ -7,6 +7,7 @@ import { ResourcePage } from './pages/ResourcePage.jsx';
 import { SettingsPage } from './pages/SettingsPage.jsx';
 import { SearchPage } from './pages/SearchPage.jsx';
 import { ReviewPage } from './pages/ReviewPage.jsx';
+import { StatsPage } from './pages/StatsPage.jsx';
 import { NotFoundPage } from './pages/NotFoundPage.jsx';
 
 export default function App() {
@@ -34,6 +35,9 @@ export default function App() {
       break;
     case 'review':
       page = <ReviewPage />;
+      break;
+    case 'stats':
+      page = <StatsPage />;
       break;
     default:
       page = <NotFoundPage />;

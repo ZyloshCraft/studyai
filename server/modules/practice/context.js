@@ -40,7 +40,7 @@ export function assertChapter(db, rawChapterId) {
     .prepare(
       `SELECT c.id, c.title, c.subject_id AS subjectId, s.name AS subjectName
        FROM chapters c JOIN subjects s ON s.id = c.subject_id
-       WHERE c.id = ?`,
+       WHERE c.id = ? AND c.deleted_at IS NULL AND s.deleted_at IS NULL`,
     )
     .get(chapterId);
   if (!row) throw HttpError.notFound('Chapitre introuvable.');
@@ -57,7 +57,7 @@ export function resolveResources(db, chapterId, rawResourceIds) {
   const rows = db
     .prepare(
       `SELECT r.id, r.title, r.type, r.source_kind, r.extraction_status, r.position, r.content
-       FROM resources r WHERE r.chapter_id = ? ORDER BY r.position, r.id`,
+       FROM resources r WHERE r.chapter_id = ? AND r.deleted_at IS NULL ORDER BY r.position, r.id`,
     )
     .all(chapterId);
 

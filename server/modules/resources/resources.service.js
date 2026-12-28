@@ -15,7 +15,8 @@ import {
 import { transaction } from '../../db/index.js';
 import { RESOURCE_SUMMARY_COLUMNS, mapResourceDetail, mapResourceSummary } from './resource-mapper.js';
 import { replaceResourceChunks } from './resource-chunks.js';
-import { removeStoredFilesIfUnused, resolveStoredPath } from './stored-files.js';
+import { resolveStoredPath } from './stored-files.js';
+import { neutralizeResourceJobs, softDeleteRow } from '../trash/trash.service.js';
 import { autoStartFormatting, invalidateFormatting } from './ai-format.js';
 import { autoStartTranscription, invalidateTranscription } from './ai-transcribe.js';
 import {
@@ -59,8 +60,16 @@ function deriveTitle({ explicitTitle, originalFilename, content }) {
   return 'Sans titre';
 }
 
-function chapterExists(db, chapterId) {
-  return Boolean(db.prepare('SELECT id FROM chapters WHERE id = ?').get(chapterId));
+/** Un chapitre n'est actif que si lui-même et sa matière sont hors corbeille. */
+export function chapterExists(db, chapterId) {
+  return Boolean(
+    db
+      .prepare(
+        `SELECT c.id FROM chapters c JOIN subjects s ON s.id = c.subject_id
+         WHERE c.id = ? AND c.deleted_at IS NULL AND s.deleted_at IS NULL`,
+      )
+      .get(chapterId),
+  );
 }
 
 function assertChapterExists(db, chapterId) {
@@ -68,7 +77,9 @@ function assertChapterExists(db, chapterId) {
 }
 
 function assertTitleAvailable(db, chapterId, title, excludeResourceId = null) {
-  const row = db.prepare('SELECT id FROM resources WHERE chapter_id = ? AND title = ?').get(chapterId, title);
+  const row = db
+    .prepare('SELECT id FROM resources WHERE chapter_id = ? AND title = ? AND deleted_at IS NULL')
+    .get(chapterId, title);
   if (row && row.id !== excludeResourceId) {
     throw HttpError.conflict('DUPLICATE', 'Une ressource portant ce titre existe déjà dans ce chapitre.');
   }
@@ -76,7 +87,10 @@ function assertTitleAvailable(db, chapterId, title, excludeResourceId = null) {
 
 export function listResourcesForChapter(db, chapterId) {
   return db
-    .prepare(`SELECT ${RESOURCE_SUMMARY_COLUMNS} FROM resources r WHERE r.chapter_id = ? ORDER BY r.position, r.id`)
+    .prepare(
+      `SELECT ${RESOURCE_SUMMARY_COLUMNS} FROM resources r
+       WHERE r.chapter_id = ? AND r.deleted_at IS NULL ORDER BY r.position, r.id`,
+    )
     .all(chapterId)
     .map(mapResourceSummary);
 }
@@ -85,7 +99,13 @@ export function listResourcesForChapter(db, chapterId) {
 export function getResource(db, rawId) {
   const id = parseId(rawId);
   const row = db
-    .prepare(`SELECT ${RESOURCE_SUMMARY_COLUMNS}, r.content, r.formatted_content FROM resources r WHERE r.id = ?`)
+    .prepare(
+      `SELECT ${RESOURCE_SUMMARY_COLUMNS}, r.content, r.formatted_content
+       FROM resources r
+       JOIN chapters c ON c.id = r.chapter_id AND c.deleted_at IS NULL
+       JOIN subjects s ON s.id = c.subject_id AND s.deleted_at IS NULL
+       WHERE r.id = ? AND r.deleted_at IS NULL`,
+    )
     .get(id);
   if (!row) throw HttpError.notFound('Ressource introuvable.');
   return mapResourceDetail(row);
@@ -185,7 +205,9 @@ export async function createResource(db, uploadsDir, rawChapterId, rawBody, file
 
     const resourceId = transaction(db, () => {
       const position = db
-        .prepare('SELECT COALESCE(MAX(position), -1) + 1 AS next FROM resources WHERE chapter_id = ?')
+        .prepare(
+          'SELECT COALESCE(MAX(position), -1) + 1 AS next FROM resources WHERE chapter_id = ? AND deleted_at IS NULL',
+        )
         .get(chapterId).next;
       const inserted = db
         .prepare(
@@ -238,7 +260,14 @@ export function updateResource(db, rawId, rawBody) {
   rejectUnknownKeys(body, ['title', 'type', 'content']);
   requireAtLeastOneField(body, ['title', 'type', 'content']);
 
-  const current = db.prepare('SELECT id, chapter_id, title, type, content FROM resources WHERE id = ?').get(id);
+  const current = db
+    .prepare(
+      `SELECT r.id, r.chapter_id, r.title, r.type, r.content FROM resources r
+       JOIN chapters c ON c.id = r.chapter_id AND c.deleted_at IS NULL
+       JOIN subjects s ON s.id = c.subject_id AND s.deleted_at IS NULL
+       WHERE r.id = ? AND r.deleted_at IS NULL`,
+    )
+    .get(id);
   if (!current) throw HttpError.notFound('Ressource introuvable.');
 
   const nextTitle = body.title !== undefined ? cleanLabel(body.title, { field: 'Le titre', max: MAX_TITLE_CHARS }) : current.title;
@@ -277,19 +306,28 @@ export function updateResource(db, rawId, rawBody) {
   return getResource(db, id);
 }
 
-/** Supprime une ressource, ses chunks, et son fichier stocké s'il n'est plus référencé. */
+/**
+ * Déplace une ressource dans la corbeille pour 30 jours (contenu, question, fichiers
+ * conservés). Les traitements IA en cours sont abandonnés.
+ */
 export function deleteResource(db, uploadsDir, rawId) {
   const id = parseId(rawId);
-  const row = db.prepare('SELECT id, stored_filename FROM resources WHERE id = ?').get(id);
+  const row = db
+    .prepare(
+      `SELECT r.id FROM resources r
+       JOIN chapters c ON c.id = r.chapter_id AND c.deleted_at IS NULL
+       JOIN subjects s ON s.id = c.subject_id AND s.deleted_at IS NULL
+       WHERE r.id = ? AND r.deleted_at IS NULL`,
+    )
+    .get(id);
   if (!row) throw HttpError.notFound('Ressource introuvable.');
 
   invalidateFormatting(db, id);
   invalidateTranscription(db, id);
-  db.prepare('DELETE FROM resources WHERE id = ?').run(id);
-
-  if (row.stored_filename) {
-    removeStoredFilesIfUnused(db, uploadsDir, [row.stored_filename]);
-  }
+  transaction(db, () => {
+    softDeleteRow(db, 'resource', id);
+    neutralizeResourceJobs(db, id);
+  });
 }
 
 /** Renumérote les ressources d'un chapitre ; la liste fournie doit correspondre exactement au chapitre. */
@@ -301,7 +339,7 @@ export function reorderResources(db, rawBody) {
   const ids = parseIdList(body.ids, 'ids');
 
   const existingIds = db
-    .prepare('SELECT id FROM resources WHERE chapter_id = ? ORDER BY position, id')
+    .prepare('SELECT id FROM resources WHERE chapter_id = ? AND deleted_at IS NULL ORDER BY position, id')
     .all(chapterId)
     .map((row) => row.id);
   const sameSet =
@@ -325,7 +363,12 @@ export function reorderResources(db, rawBody) {
 export function getResourceFileInfo(db, uploadsDir, rawId) {
   const id = parseId(rawId);
   const row = db
-    .prepare('SELECT id, original_filename, stored_filename, mime_type FROM resources WHERE id = ?')
+    .prepare(
+      `SELECT r.id, r.original_filename, r.stored_filename, r.mime_type FROM resources r
+       JOIN chapters c ON c.id = r.chapter_id AND c.deleted_at IS NULL
+       JOIN subjects s ON s.id = c.subject_id AND s.deleted_at IS NULL
+       WHERE r.id = ? AND r.deleted_at IS NULL`,
+    )
     .get(id);
   if (!row) throw HttpError.notFound('Ressource introuvable.');
   if (!row.stored_filename) {

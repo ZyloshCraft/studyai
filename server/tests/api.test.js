@@ -362,14 +362,27 @@ test('ressources collées : création, arborescence, chunks, modification, réor
   assert.equal(res.status, 404);
   assert.match(res.data.error.message, /pas de fichier d'origine/);
 
-  // Suppression.
+  // Suppression : la ressource part dans la corbeille (contenu et chunks conservés).
   res = await api(ctx, 'DELETE', `/api/resources/${first.id}`);
   assert.equal(res.status, 204);
-  assert.equal(ctx.db.prepare('SELECT COUNT(*) AS n FROM resource_chunks WHERE resource_id = ?').get(first.id).n, 0);
+  assert.equal(ctx.db.prepare('SELECT COUNT(*) AS n FROM resource_chunks WHERE resource_id = ?').get(first.id).n, 1);
   res = await api(ctx, 'GET', `/api/resources/${first.id}`);
   assert.equal(res.status, 404);
   res = await api(ctx, 'DELETE', `/api/resources/${first.id}`);
   assert.equal(res.status, 404);
+
+  res = await api(ctx, 'GET', '/api/trash');
+  assert.equal(res.status, 200);
+  const trashed = res.data.items.find((item) => item.type === 'resource' && item.id === first.id);
+  assert.ok(trashed, 'ressource listée dans la corbeille');
+  assert.equal(trashed.title, 'Dérivées (cours)');
+
+  // Purge définitive : les chunks partent avec la ressource.
+  res = await api(ctx, 'DELETE', `/api/trash/resource/${first.id}`);
+  assert.equal(res.status, 204);
+  assert.equal(ctx.db.prepare('SELECT COUNT(*) AS n FROM resource_chunks WHERE resource_id = ?').get(first.id).n, 0);
+  res = await api(ctx, 'GET', '/api/trash');
+  assert.equal(res.data.items.length, 0);
 });
 
 test('imports de fichiers : Markdown, TXT Windows-1252, images, PDF texte et PDF sans texte', async (t) => {
@@ -601,13 +614,16 @@ test('fichiers stockés : suppression avec la ressource, le chapitre ou la mati�
     return row.stored_filename;
   };
 
-  // Suppression d'une ressource : son fichier part, pas celui des autres.
+  // Suppression d'une ressource : fichier conservé dans la corbeille, puis retiré à la purge.
   const r1 = await uploadMd('premier.md');
   const r2 = await uploadMd('second.md');
   const f1 = storedName(r1);
   const f2 = storedName(r2);
   assert.ok(fs.existsSync(path.join(ctx.uploadsDir, f1)));
   let res = await api(ctx, 'DELETE', `/api/resources/${r1.id}`);
+  assert.equal(res.status, 204);
+  assert.equal(fs.existsSync(path.join(ctx.uploadsDir, f1)), true);
+  res = await api(ctx, 'DELETE', `/api/trash/resource/${r1.id}`);
   assert.equal(res.status, 204);
   assert.equal(fs.existsSync(path.join(ctx.uploadsDir, f1)), false);
   assert.equal(fs.existsSync(path.join(ctx.uploadsDir, f2)), true);
@@ -618,17 +634,25 @@ test('fichiers stockés : suppression avec la ressource, le chapitre ou la mati�
   assert.equal(res.status, 404);
   assert.match(res.data.error.message, /introuvable sur le disque/);
 
-  // Suppression du chapitre : les fichiers restants partent.
+  // Suppression du chapitre : fichiers conservés dans la corbeille jusqu'à la purge définitive.
   const r3 = await uploadMd('troisieme.md');
   const f3 = storedName(r3);
   assert.ok(fs.existsSync(path.join(ctx.uploadsDir, f3)));
   res = await api(ctx, 'DELETE', `/api/chapters/${chapterId}`);
   assert.equal(res.status, 204);
+  assert.equal(fs.existsSync(path.join(ctx.uploadsDir, f3)), true);
+  assert.equal((await api(ctx, 'GET', `/api/resources/${r2.id}`)).status, 404);
+  assert.equal((await api(ctx, 'GET', `/api/resources/${r3.id}`)).status, 404);
+  assert.equal(ctx.db.prepare('SELECT COUNT(*) AS n FROM resources WHERE id IN (?, ?)').get(r2.id, r3.id).n, 2);
+  res = await api(ctx, 'GET', '/api/trash');
+  assert.equal(res.data.items.some((item) => item.type === 'chapter' && item.id === chapterId), true);
+  res = await api(ctx, 'DELETE', `/api/trash/chapter/${chapterId}`);
+  assert.equal(res.status, 204);
   assert.equal(fs.existsSync(path.join(ctx.uploadsDir, f3)), false);
   assert.equal(ctx.db.prepare('SELECT COUNT(*) AS n FROM resources').get().n, 0);
   assert.equal(ctx.db.prepare('SELECT COUNT(*) AS n FROM resource_chunks').get().n, 0);
 
-  // Suppression de la matière : chapitres, ressources et fichiers disparaissent.
+  // Suppression de la matière : chapitres, ressources et fichiers partent à la purge.
   const chapter2 = await api(ctx, 'POST', '/api/chapters', { json: { subjectId, title: 'Second chapitre' } });
   assert.equal(chapter2.status, 201);
   const upload2 = await api(ctx, 'POST', `/api/chapters/${chapter2.data.id}/resources`, {
@@ -638,6 +662,10 @@ test('fichiers stockés : suppression avec la ressource, le chapitre ou la mati�
   const stored2 = ctx.db.prepare('SELECT stored_filename FROM resources WHERE id = ?').get(upload2.data.id).stored_filename;
   assert.ok(fs.existsSync(path.join(ctx.uploadsDir, stored2)));
   res = await api(ctx, 'DELETE', `/api/subjects/${subjectId}`);
+  assert.equal(res.status, 204);
+  assert.equal(fs.existsSync(path.join(ctx.uploadsDir, stored2)), true);
+  assert.equal(ctx.db.prepare('SELECT COUNT(*) AS n FROM subjects WHERE deleted_at IS NULL').get().n, 0);
+  res = await api(ctx, 'DELETE', `/api/trash/subject/${subjectId}`);
   assert.equal(res.status, 204);
   assert.equal(fs.existsSync(path.join(ctx.uploadsDir, stored2)), false);
   assert.equal(ctx.db.prepare('SELECT COUNT(*) AS n FROM chapters').get().n, 0);

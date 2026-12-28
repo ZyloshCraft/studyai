@@ -221,6 +221,7 @@ export function searchResources(db, { query, limit } = {}) {
          JOIN chapters c ON c.id = r.chapter_id
          JOIN subjects s ON s.id = c.subject_id
         WHERE resources_fts MATCH ?
+          AND r.deleted_at IS NULL AND c.deleted_at IS NULL AND s.deleted_at IS NULL
         ORDER BY score ASC, r.id ASC
         LIMIT ?`,
     )

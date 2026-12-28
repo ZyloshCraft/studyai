@@ -28,10 +28,13 @@ export function SubjectPage() {
         <EmptyState
           icon={BookOpen}
           title="Cette matière n’existe pas ou a été supprimée"
-          description="Revenez à l’accueil pour retrouver votre bibliothèque."
+          description="Elle a peut-être été déplacée dans la corbeille : restaurez-la depuis Réglages › Corbeille, ou revenez à l’accueil pour retrouver votre bibliothèque."
         >
           <Link to="/" className="btn btn-primary">
             Retour à l’accueil
+          </Link>
+          <Link to="/settings?tab=trash" className="btn">
+            Ouvrir la corbeille
           </Link>
         </EmptyState>
       </PageContainer>

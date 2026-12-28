@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
+  Check,
   ChevronRight,
-  Flame,
   FolderPlus,
   Library,
   Pencil,
   Play,
   Plus,
   Trash2,
-  Trophy,
+  TrendingUp,
   Upload,
 } from 'lucide-react';
 import { Link } from '../lib/router.jsx';
@@ -22,7 +22,6 @@ import { LibraryFallback, PageContainer } from '../components/Page.jsx';
 import { EmptyState } from '../components/States.jsx';
 import { ActionMenu } from '../components/ActionMenu.jsx';
 import { RootHeader } from '../components/PageHeader.jsx';
-import { Modal } from '../components/Modal.jsx';
 import { resolveRecents, useRecents } from '../lib/recents.js';
 import { formatNumber, pluralize } from '../lib/format.js';
 
@@ -39,7 +38,6 @@ export function DashboardPage() {
   const actions = useLibraryActions();
   const recents = useRecents();
   const [dueCount, setDueCount] = useState(0);
-  const [progressOpen, setProgressOpen] = useState(false);
 
   const lastRead = useMemo(() => {
     const resolved = resolveRecents(recents, subjects);
@@ -68,7 +66,9 @@ export function DashboardPage() {
     return <LibraryFallback />;
   }
 
-  const progressRatio = progress ? clampProgress(progress.progress) : 0;
+  const lastReadProgress = lastRead ? clampProgress(lastRead.resource?.readingProgress) : 0;
+  const lastReadCompleted = Boolean(lastRead?.resource?.readingCompleted) || lastReadProgress >= 0.95;
+  const lastReadPercent = Math.round(lastReadProgress * 100);
 
   return (
     <PageContainer innerClassName="max-w-3xl">
@@ -112,6 +112,27 @@ export function DashboardPage() {
               </span>
               <span className="mt-0.5 block truncate text-xs text-dim">
                 {lastRead.subject.name} · {lastRead.chapter.title}
+              </span>
+              <span className="mt-1.5 flex items-center gap-2">
+                {lastReadCompleted ? (
+                  <span className="inline-flex items-center gap-1 text-xs font-medium text-ok">
+                    <Check size={14} aria-hidden="true" />
+                    Terminé
+                  </span>
+                ) : (
+                  <>
+                    <span
+                      className="h-1 w-16 shrink-0 overflow-hidden rounded-full bg-line"
+                      aria-hidden="true"
+                    >
+                      <span
+                        className="block h-full rounded-full bg-accent"
+                        style={{ width: `${lastReadPercent}%` }}
+                      />
+                    </span>
+                    <span className="text-xs text-muted tabular-nums">{lastReadPercent} % lu</span>
+                  </>
+                )}
               </span>
             </span>
             <ChevronRight
@@ -206,15 +227,16 @@ export function DashboardPage() {
         )}
       </section>
 
-      {progress ? (
-        <button
-          type="button"
-          onClick={() => setProgressOpen(true)}
-          className="mt-8 flex min-h-12 w-full items-center gap-2.5 rounded-xl border border-line bg-panel px-4 py-3 text-left text-sm text-muted transition-colors hover:border-line-strong hover:bg-surface/60"
-        >
-          <Trophy size={16} className="shrink-0 text-accent" aria-hidden="true" />
-          <span className="min-w-0 flex-1">
-            <span className="font-medium text-fg">Progression · Niveau {formatNumber(progress.level)}</span>
+      <Link
+        to="/stats"
+        className="mt-8 flex min-h-12 w-full items-center gap-2.5 rounded-xl border border-line bg-panel px-4 py-3 text-sm text-muted transition-colors hover:border-line-strong hover:bg-surface/60"
+      >
+        <TrendingUp size={16} className="shrink-0 text-accent" aria-hidden="true" />
+        <span className="min-w-0 flex-1">
+          <span className="font-medium text-fg">
+            Progrès{progress ? ` · Niveau ${formatNumber(progress.level)}` : ''}
+          </span>
+          {progress ? (
             <span className="text-dim">
               {' '}
               · {formatNumber(progress.totalXp)} XP
@@ -222,74 +244,10 @@ export function DashboardPage() {
                 ? ` · série de ${formatNumber(progress.streak)} jour${progress.streak > 1 ? 's' : ''}`
                 : ''}
             </span>
-          </span>
-          <ChevronRight size={16} className="shrink-0 text-dim" aria-hidden="true" />
-        </button>
-      ) : null}
-
-      {progressOpen && progress ? (
-        <Modal title="Progression" onClose={() => setProgressOpen(false)} size="sm">
-          <div className="space-y-5">
-            <div className="flex items-center gap-3">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
-                <Trophy size={20} aria-hidden="true" />
-              </span>
-              <div className="min-w-0">
-                <p className="font-display text-2xl leading-none font-medium text-fg">
-                  Niveau {formatNumber(progress.level)}
-                </p>
-                <p className="mt-1 text-xs text-muted">
-                  {formatNumber(progress.totalXp)} XP au total
-                </p>
-              </div>
-            </div>
-
-            <div>
-              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-muted tabular-nums">
-                <span>
-                  {formatNumber(progress.xpIntoLevel)} / {formatNumber(progress.xpForNextLevel)} XP
-                </span>
-                <span>
-                  {formatNumber(Math.max(0, progress.xpRemaining))} XP avant le niveau suivant
-                </span>
-              </div>
-              <div
-                className="mt-2 h-2 w-full overflow-hidden rounded-full bg-line"
-                role="progressbar"
-                aria-label="Progression vers le niveau suivant"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={Math.round(progressRatio * 100)}
-              >
-                <div
-                  className="h-full origin-left rounded-full bg-accent transition-transform duration-500 ease-paper"
-                  style={{ transform: `scaleX(${progressRatio})` }}
-                />
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3 rounded-xl border border-line bg-surface/50 px-4 py-3">
-              <Flame
-                size={18}
-                className={progress.streak > 0 ? 'shrink-0 text-warn' : 'shrink-0 text-dim'}
-                aria-hidden="true"
-              />
-              <div className="min-w-0">
-                <p className="text-sm font-medium text-fg">
-                  {progress.streak > 0
-                    ? `Série de ${formatNumber(progress.streak)} jour${progress.streak > 1 ? 's' : ''}`
-                    : 'Aucune série en cours'}
-                </p>
-                <p className="text-xs text-dim">
-                  {progress.streak > 0
-                    ? 'Revenez chaque jour pour la prolonger.'
-                    : 'Révisez aujourd’hui pour lancer votre série.'}
-                </p>
-              </div>
-            </div>
-          </div>
-        </Modal>
-      ) : null}
+          ) : null}
+        </span>
+        <ChevronRight size={16} className="shrink-0 text-dim" aria-hidden="true" />
+      </Link>
     </PageContainer>
   );
 }

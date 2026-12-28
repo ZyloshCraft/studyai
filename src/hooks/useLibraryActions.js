@@ -7,9 +7,20 @@ import { useToast } from '../context/ToastContext.jsx';
 import { useUi } from '../context/UiContext.jsx';
 import { useRouter } from '../lib/router.jsx';
 
+const TRASH_RETENTION_HINT =
+  'Restauration possible pendant 30 jours dans Réglages › Corbeille.';
+
+function trashAction(navigate) {
+  return {
+    label: 'Voir la corbeille',
+    onClick: () => navigate('/settings?tab=trash'),
+  };
+}
+
 /**
- * Actions partagées sur la bibliothèque : suppressions avec confirmation
- * (et redirection si la page courante disparaît) et réordonnancement.
+ * Actions partagées sur la bibliothèque : suppressions (déplacement dans la
+ * corbeille avec confirmation, redirection si la page courante disparaît) et
+ * réordonnancement.
  */
 export function useLibraryActions() {
   const { subjects, refresh } = useLibrary();
@@ -45,14 +56,18 @@ export function useLibraryActions() {
       );
       ui.openConfirm({
         title: 'Supprimer la matière',
-        message: `Supprimer définitivement « ${subject.name} » ?`,
-        details: `${pluralize(chapters, 'chapitre')} et ${pluralize(resources, 'ressource')} seront supprimés, avec les exercices, séries de quiz, révisions et fichiers importés associés. Action irréversible.`,
-        confirmLabel: 'Supprimer la matière',
+        message: `Déplacer « ${subject.name} » dans la corbeille ?`,
+        details: `${pluralize(chapters, 'chapitre')} et ${pluralize(resources, 'ressource')} seront retirés de la bibliothèque, avec les exercices, séries de quiz, révisions et fichiers associés. ${TRASH_RETENTION_HINT}`,
+        confirmLabel: 'Mettre à la corbeille',
         onConfirm: async () => {
           await api.deleteSubject(subject.id);
           const leave = routeInsideSubject(subject.id);
           await refreshQuietly();
-          toast.success('Matière supprimée', `« ${subject.name} » et tout son contenu ont été supprimés.`);
+          toast.success(
+            'Matière déplacée dans la corbeille',
+            `« ${subject.name} » et son contenu peuvent être restaurés pendant 30 jours.`,
+            { action: trashAction(navigate) },
+          );
           if (leave) navigate('/');
         },
       });
@@ -67,13 +82,17 @@ export function useLibraryActions() {
       const onResource = route.name === 'resource' && findResource(subjects, route.id)?.chapter.id === chapter.id;
       ui.openConfirm({
         title: 'Supprimer le chapitre',
-        message: `Supprimer définitivement le chapitre « ${chapter.title} » ?`,
-        details: `${pluralize(resources, 'ressource')} ${resources > 1 ? 'seront supprimées' : 'sera supprimée'}, avec les exercices, séries de quiz, révisions et fichiers importés associés. Action irréversible.`,
-        confirmLabel: 'Supprimer le chapitre',
+        message: `Déplacer le chapitre « ${chapter.title} » dans la corbeille ?`,
+        details: `${pluralize(resources, 'ressource')} ${resources > 1 ? 'seront retirées' : 'sera retirée'} de la bibliothèque, avec les exercices, séries de quiz, révisions et fichiers associés. ${TRASH_RETENTION_HINT}`,
+        confirmLabel: 'Mettre à la corbeille',
         onConfirm: async () => {
           await api.deleteChapter(chapter.id);
           await refreshQuietly();
-          toast.success('Chapitre supprimé', `« ${chapter.title} » et ses ressources ont été supprimés.`);
+          toast.success(
+            'Chapitre déplacé dans la corbeille',
+            `« ${chapter.title} » et ses ressources peuvent être restaurés pendant 30 jours.`,
+            { action: trashAction(navigate) },
+          );
           if (onChapter || onResource) navigate(`/subjects/${chapter.subjectId}`);
         },
       });
@@ -86,15 +105,19 @@ export function useLibraryActions() {
       const onResource = route.name === 'resource' && route.id === resource.id;
       ui.openConfirm({
         title: 'Supprimer la ressource',
-        message: `Supprimer définitivement « ${resource.title} » ?`,
+        message: `Déplacer « ${resource.title} » dans la corbeille ?`,
         details: resource.hasFile
-          ? 'Le contenu indexé et le fichier importé seront supprimés. Action irréversible.'
-          : 'Le contenu et ses extraits indexés seront supprimés. Action irréversible.',
-        confirmLabel: 'Supprimer la ressource',
+          ? `Le contenu indexé sera retiré de la bibliothèque ; le fichier importé reste conservé jusqu’à la suppression définitive. ${TRASH_RETENTION_HINT}`
+          : `Le contenu et ses extraits indexés seront retirés de la bibliothèque. ${TRASH_RETENTION_HINT}`,
+        confirmLabel: 'Mettre à la corbeille',
         onConfirm: async () => {
           await api.deleteResource(resource.id);
           await refreshQuietly();
-          toast.success('Ressource supprimée', `« ${resource.title} » a été supprimée.`);
+          toast.success(
+            'Ressource déplacée dans la corbeille',
+            `« ${resource.title} » peut être restaurée pendant 30 jours.`,
+            { action: trashAction(navigate) },
+          );
           if (onResource) navigate(`/chapters/${resource.chapterId}`);
         },
       });

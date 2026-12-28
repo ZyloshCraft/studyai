@@ -498,9 +498,19 @@ test('exercices : photo de brouillon (vision), image servie en ligne et nettoyag
     assert.equal(mock.calls.length, callsBefore);
     assert.deepEqual(listUploadFiles(ctx), filesBefore);
 
-    // Suppression du chapitre : cascade + photo supprimée du disque.
+    // Suppression du chapitre : tout part dans la corbeille (accès coupé, photo conservée).
     const deleted = await api(ctx, 'DELETE', `/api/chapters/${chapterId}`);
     assert.equal(deleted.status, 204);
+    assert.equal((await api(ctx, 'GET', `/api/exercises/${exercise.id}`)).status, 404);
+    assert.equal((await api(ctx, 'GET', submission.imageUrl)).status, 404);
+    assert.equal(ctx.db.prepare('SELECT COUNT(*) AS n FROM exercises').get().n, 1);
+    assert.equal(ctx.db.prepare('SELECT COUNT(*) AS n FROM exercise_submissions').get().n, 2);
+    assert.equal(fs.existsSync(storedPath), true);
+    assert.equal(listUploadFiles(ctx).includes(dbRow.answer_image), true);
+
+    // Purge définitive du chapitre : cascade + photo supprimée du disque.
+    const purged = await api(ctx, 'DELETE', `/api/trash/chapter/${chapterId}`);
+    assert.equal(purged.status, 204);
     assert.equal(ctx.db.prepare('SELECT COUNT(*) AS n FROM exercises').get().n, 0);
     assert.equal(ctx.db.prepare('SELECT COUNT(*) AS n FROM exercise_submissions').get().n, 0);
     assert.equal(fs.existsSync(storedPath), false);
@@ -705,7 +715,11 @@ test('exercices : suppression de la matière, nettoyage des photos et liste blan
 
     const deleted = await api(ctx, 'DELETE', `/api/subjects/${subjectId}`);
     assert.equal(deleted.status, 204);
-    assert.equal(ctx.db.prepare('SELECT COUNT(*) AS n FROM subjects').get().n, 0);
+    assert.equal(ctx.db.prepare('SELECT COUNT(*) AS n FROM subjects WHERE deleted_at IS NULL').get().n, 0);
+    assert.equal(ctx.db.prepare('SELECT COUNT(*) AS n FROM exercise_submissions').get().n, 1);
+    assert.equal(fs.existsSync(storedPath), true);
+    const purged = await api(ctx, 'DELETE', `/api/trash/subject/${subjectId}`);
+    assert.equal(purged.status, 204);
     assert.equal(ctx.db.prepare('SELECT COUNT(*) AS n FROM exercise_submissions').get().n, 0);
     assert.equal(fs.existsSync(storedPath), false);
     assert.deepEqual(listUploadFiles(ctx), []);

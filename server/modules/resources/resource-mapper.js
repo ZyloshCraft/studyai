@@ -7,7 +7,9 @@ export const RESOURCE_SUMMARY_COLUMNS = `
   r.position, r.created_at, r.updated_at,
   length(r.content) AS char_count,
   length(r.formatted_content) AS formatted_char_count,
-  (SELECT COUNT(*) FROM resource_chunks rc WHERE rc.resource_id = r.id) AS chunk_count
+  (SELECT COUNT(*) FROM resource_chunks rc WHERE rc.resource_id = r.id) AS chunk_count,
+  (SELECT rp.progress FROM reading_progress rp WHERE rp.resource_id = r.id) AS reading_progress,
+  (SELECT rp.completed FROM reading_progress rp WHERE rp.resource_id = r.id) AS reading_completed
 `;
 
 /** Résumé d'une ressource (sans le contenu) pour les listes et l'arborescence. */
@@ -39,6 +41,8 @@ export function mapResourceSummary(row) {
     position: row.position,
     charCount: row.char_count ?? 0,
     chunkCount: row.chunk_count ?? 0,
+    readingProgress: Number.isFinite(Number(row.reading_progress)) ? Number(row.reading_progress) : 0,
+    readingCompleted: Number(row.reading_completed ?? 0) === 1,
     hasFile,
     fileUrl: hasFile ? `/api/resources/${row.id}/file` : null,
     createdAt: row.created_at,

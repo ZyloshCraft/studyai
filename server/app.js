@@ -17,6 +17,9 @@ import { createReviewRouter } from './modules/review/review.routes.js';
 import { createExercisesRouter } from './modules/exercises/exercises.routes.js';
 import { createChatRouter } from './modules/chat/chat.routes.js';
 import { createSearchRouter } from './modules/search/search.routes.js';
+import { createTrashRouter } from './modules/trash/trash.routes.js';
+import { purgeExpiredTrash } from './modules/trash/trash.service.js';
+import { createStatsRouter } from './modules/stats/stats.routes.js';
 
 const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
@@ -50,6 +53,12 @@ export function createApp({
   // Une mise en forme ou une transcription interrompue par un redémarrage ne doit pas rester « en cours » pour toujours.
   resetStaleFormattingJobs(db);
   resetStaleTranscriptionJobs(db);
+  // Corbeille : purge définitive des éléments supprimés depuis plus de 30 jours.
+  try {
+    purgeExpiredTrash(db, uploadsDir);
+  } catch {
+    // Ne bloque jamais le démarrage ; la purge est retentée à chaque listing de la corbeille.
+  }
 
   const authConfig =
     authOverrides === false
@@ -93,6 +102,8 @@ export function createApp({
   app.use('/api', createExercisesRouter(db, uploadsDir));
   app.use('/api', createChatRouter(db));
   app.use('/api/search', createSearchRouter(db));
+  app.use('/api/trash', createTrashRouter(db, uploadsDir));
+  app.use('/api/stats', createStatsRouter(db));
 
   // Toute route /api inconnue reste une 404 JSON (jamais le index.html de la SPA).
   app.use('/api', notFoundHandler);

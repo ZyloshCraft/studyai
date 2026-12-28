@@ -300,16 +300,25 @@ test('révision guidée : réponse fausse, validations, item non dû et cascade 
     assert.equal(good.data.plan.summary.dueCount, 0);
     assert.equal(good.data.plan.summary.reviewedToday, 2);
 
-    // Suppression du chapitre : items et historique de révision disparaissent en cascade.
+    // Suppression du chapitre : tout part dans la corbeille, le plan ne montre plus rien.
     const deleted = await api(ctx, 'DELETE', `/api/chapters/${fixture.chapterId}`);
     assert.equal(deleted.status, 204, deleted.text);
-    assert.equal(ctx.db.prepare('SELECT COUNT(*) AS n FROM review_items').get().n, 0);
-    assert.equal(ctx.db.prepare('SELECT COUNT(*) AS n FROM review_events').get().n, 0);
+    assert.equal(ctx.db.prepare('SELECT COUNT(*) AS n FROM review_items').get().n, 2);
+    assert.equal(ctx.db.prepare('SELECT COUNT(*) AS n FROM review_events').get().n, 2);
     const afterDelete = await api(ctx, 'GET', '/api/review/today');
     assert.equal(afterDelete.status, 200);
     assert.equal(afterDelete.data.items.length, 0);
     assert.equal(afterDelete.data.summary.totalItems, 0);
     assert.equal(afterDelete.data.summary.reviewedToday, 0);
+    // Plus d'accès aux items d'un chapitre en corbeille.
+    const blocked = await api(ctx, 'POST', `/api/review/items/${first.id}/answer`, { json: { answer: '1' } });
+    assert.equal(blocked.status, 404);
+
+    // Purge définitive : items et historique de révision disparaissent en cascade.
+    const purged = await api(ctx, 'DELETE', `/api/trash/chapter/${fixture.chapterId}`);
+    assert.equal(purged.status, 204, purged.text);
+    assert.equal(ctx.db.prepare('SELECT COUNT(*) AS n FROM review_items').get().n, 0);
+    assert.equal(ctx.db.prepare('SELECT COUNT(*) AS n FROM review_events').get().n, 0);
   } finally {
     await ctx.stop();
   }

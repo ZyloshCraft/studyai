@@ -1,10 +1,11 @@
 import { useCallback } from 'react';
-import { Brain, LayoutDashboard, Search, Settings } from 'lucide-react';
+import { Brain, LayoutDashboard, Search, Settings, TrendingUp } from 'lucide-react';
 import { Link, useRouter } from '../lib/router.jsx';
 
 const ITEMS = [
   { to: '/', label: 'Accueil', icon: LayoutDashboard, match: 'dashboard' },
   { to: '/review', label: 'Réviser', icon: Brain, match: 'review' },
+  { to: '/stats', label: 'Progrès', icon: TrendingUp, match: 'stats' },
   { to: '/search', label: 'Recherche', icon: Search, match: 'search' },
   { to: '/settings', label: 'Réglages', icon: Settings, match: 'settings' },
 ];
@@ -29,7 +30,7 @@ function scrollPageToTop() {
   }
 }
 
-/** Barre de navigation basse, rendue uniquement sur les quatre pages racines (hors mode concentration). */
+/** Barre de navigation basse, rendue uniquement sur les cinq pages racines (hors mode concentration). */
 export function MobileNav() {
   const { route } = useRouter();
   const activeIndex = ITEMS.findIndex((item) => item.match === route.name);
@@ -50,7 +51,7 @@ export function MobileNav() {
     >
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute top-0 left-0 h-0.5 w-1/4 transition-[transform,opacity] duration-300 ease-paper"
+        className="pointer-events-none absolute top-0 left-0 h-0.5 w-1/5 transition-[transform,opacity] duration-300 ease-paper"
         style={{
           transform: `translate3d(${Math.max(activeIndex, 0) * 100}%, 0, 0)`,
           opacity: activeIndex >= 0 ? 1 : 0,
@@ -59,7 +60,7 @@ export function MobileNav() {
         <span className="mx-auto block h-0.5 w-10 rounded-full bg-accent" />
       </span>
 
-      <ul className="grid grid-cols-4">
+      <ul className="grid grid-cols-5">
         {ITEMS.map((item, index) => {
           const Icon = item.icon;
           const active = index === activeIndex;
@@ -69,11 +70,11 @@ export function MobileNav() {
                 to={item.to}
                 aria-current={active ? 'page' : undefined}
                 onClick={handleTap(active)}
-                className={`mobile-nav-item relative flex min-h-[3.5rem] flex-col items-center justify-center gap-0.5 px-1 pt-1.5 pb-1 text-[11px] focus-visible:outline-none ${
+                className={`mobile-nav-item relative flex min-h-[3.5rem] flex-col items-center justify-center gap-0.5 px-0.5 pt-1.5 pb-1 text-[11px] focus-visible:outline-none ${
                   active ? 'is-active text-accent' : 'text-muted'
                 }`}
               >
-                <span className="mobile-nav-pill flex h-7 w-12 items-center justify-center rounded-full">
+                <span className="mobile-nav-pill flex h-7 w-11 items-center justify-center rounded-full">
                   <Icon
                     key={active ? 'active' : 'idle'}
                     size={20}

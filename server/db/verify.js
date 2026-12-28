@@ -10,6 +10,7 @@ const EXPECTED_TABLES = [
   'chapters',
   'resources',
   'resource_chunks',
+  'reading_progress',
   'settings',
   'questions',
   'quiz_sessions',

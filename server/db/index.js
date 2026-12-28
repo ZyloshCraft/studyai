@@ -6,29 +6,44 @@ import { DB_PATH, SCHEMA_PATH, UPLOADS_DIR } from '../config.js';
 const SCHEMA_SQL = fs.readFileSync(SCHEMA_PATH, 'utf8');
 
 /** Colonnes ajoutées après la première version du schéma (migration douce des bases existantes). */
-const RESOURCE_COLUMN_MIGRATIONS = [
-  ['formatted_content', 'TEXT'],
-  ['format_status', "TEXT NOT NULL DEFAULT 'none' CHECK (format_status IN ('none', 'pending', 'ready', 'error'))"],
-  ['format_error', 'TEXT'],
-  ['format_progress', 'INTEGER NOT NULL DEFAULT 0 CHECK (format_progress >= 0 AND format_progress <= 100)'],
-  ['format_provider', 'TEXT'],
-  ['format_model', 'TEXT'],
-  ['formatted_at', 'TEXT'],
-  [
-    'transcription_status',
-    "TEXT NOT NULL DEFAULT 'none' CHECK (transcription_status IN ('none', 'pending', 'ready', 'error'))",
+const COLUMN_MIGRATIONS = {
+  subjects: [
+    ['deleted_at', 'TEXT'],
+    ['deleted_name', 'TEXT'],
   ],
-  ['transcription_error', 'TEXT'],
-  ['transcription_provider', 'TEXT'],
-  ['transcription_model', 'TEXT'],
-  ['transcribed_at', 'TEXT'],
-];
+  chapters: [
+    ['deleted_at', 'TEXT'],
+    ['deleted_name', 'TEXT'],
+  ],
+  resources: [
+    ['formatted_content', 'TEXT'],
+    ['format_status', "TEXT NOT NULL DEFAULT 'none' CHECK (format_status IN ('none', 'pending', 'ready', 'error'))"],
+    ['format_error', 'TEXT'],
+    ['format_progress', 'INTEGER NOT NULL DEFAULT 0 CHECK (format_progress >= 0 AND format_progress <= 100)'],
+    ['format_provider', 'TEXT'],
+    ['format_model', 'TEXT'],
+    ['formatted_at', 'TEXT'],
+    [
+      'transcription_status',
+      "TEXT NOT NULL DEFAULT 'none' CHECK (transcription_status IN ('none', 'pending', 'ready', 'error'))",
+    ],
+    ['transcription_error', 'TEXT'],
+    ['transcription_provider', 'TEXT'],
+    ['transcription_model', 'TEXT'],
+    ['transcribed_at', 'TEXT'],
+    ['deleted_at', 'TEXT'],
+    ['deleted_name', 'TEXT'],
+  ],
+};
 
 function applyMigrations(db) {
-  const existing = new Set(db.prepare('PRAGMA table_info(resources)').all().map((column) => column.name));
-  for (const [name, definition] of RESOURCE_COLUMN_MIGRATIONS) {
-    if (existing.has(name)) continue;
-    db.exec(`ALTER TABLE resources ADD COLUMN ${name} ${definition}`);
+  for (const [table, columns] of Object.entries(COLUMN_MIGRATIONS)) {
+    if (!tableExists(db, table)) continue;
+    const existing = new Set(db.prepare(`PRAGMA table_info(${table})`).all().map((column) => column.name));
+    for (const [name, definition] of columns) {
+      if (existing.has(name)) continue;
+      db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${definition}`);
+    }
   }
 }
 
@@ -79,9 +94,9 @@ export function openDatabase(file = DB_PATH) {
       db.exec('PRAGMA journal_mode = WAL;');
       db.exec('PRAGMA synchronous = NORMAL;');
     }
-    // Ancienne base : compléter les colonnes de `resources` avant de créer les triggers FTS
-    // (un trigger UPDATE OF une colonne absente ferait échouer le schéma).
-    if (tableExists(db, 'resources')) applyMigrations(db);
+    // Ancienne base : compléter les colonnes manquantes (dont celles de `resources`)
+    // avant le schéma, car les index et triggers référencent ces colonnes.
+    applyMigrations(db);
     const hadSearchIndex = tableExists(db, 'resources_fts');
     db.exec(SCHEMA_SQL);
     applyMigrations(db);

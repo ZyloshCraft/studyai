@@ -122,6 +122,8 @@ export function syncReviewErrors(db, today = localDay()) {
      )
      SELECT q.id, q.chapter_id, 'backfill', 'learning', ?, 0, 0, 1, ?, 0
      FROM questions q
+     JOIN chapters c ON c.id = q.chapter_id AND c.deleted_at IS NULL
+     JOIN subjects s ON s.id = c.subject_id AND s.deleted_at IS NULL
      JOIN (
        SELECT sq.question_id, sq.is_correct,
               ROW_NUMBER() OVER (

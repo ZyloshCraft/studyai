@@ -91,7 +91,14 @@ function mapExerciseRow(row, submissions = null) {
 
 export function getExercise(db, rawId) {
   const id = parseId(rawId);
-  const row = db.prepare('SELECT * FROM exercises WHERE id = ?').get(id);
+  const row = db
+    .prepare(
+      `SELECT e.* FROM exercises e
+       JOIN chapters c ON c.id = e.chapter_id AND c.deleted_at IS NULL
+       JOIN subjects s ON s.id = c.subject_id AND s.deleted_at IS NULL
+       WHERE e.id = ?`,
+    )
+    .get(id);
   if (!row) throw HttpError.notFound('Exercice introuvable.');
   const submissions = db
     .prepare('SELECT * FROM exercise_submissions WHERE exercise_id = ? ORDER BY created_at DESC, id DESC')
@@ -103,7 +110,14 @@ export function getExercise(db, rawId) {
 /** Supprime un exercice, ses copies et les photos de brouillon devenues inutiles. */
 export function deleteExercise(db, uploadsDir, rawId) {
   const id = parseId(rawId);
-  const row = db.prepare('SELECT id FROM exercises WHERE id = ?').get(id);
+  const row = db
+    .prepare(
+      `SELECT e.id FROM exercises e
+       JOIN chapters c ON c.id = e.chapter_id AND c.deleted_at IS NULL
+       JOIN subjects s ON s.id = c.subject_id AND s.deleted_at IS NULL
+       WHERE e.id = ?`,
+    )
+    .get(id);
   if (!row) throw HttpError.notFound('Exercice introuvable.');
 
   const images = db
@@ -304,7 +318,14 @@ function previousErrorsAsFocus(db, exerciseId) {
  */
 export async function createSimilarExercise(db, rawExerciseId, rawBody) {
   const parentId = parseId(rawExerciseId);
-  const parent = db.prepare('SELECT * FROM exercises WHERE id = ?').get(parentId);
+  const parent = db
+    .prepare(
+      `SELECT e.* FROM exercises e
+       JOIN chapters c ON c.id = e.chapter_id AND c.deleted_at IS NULL
+       JOIN subjects s ON s.id = c.subject_id AND s.deleted_at IS NULL
+       WHERE e.id = ?`,
+    )
+    .get(parentId);
   if (!parent) throw HttpError.notFound('Exercice introuvable.');
 
   const body = rawBody === undefined || rawBody === null ? {} : requireObjectBody(rawBody);
@@ -315,7 +336,8 @@ export async function createSimilarExercise(db, rawExerciseId, rawBody) {
   const chapter = db
     .prepare(
       `SELECT c.id, c.title, c.subject_id AS subjectId, s.name AS subjectName
-       FROM chapters c JOIN subjects s ON s.id = c.subject_id WHERE c.id = ?`,
+       FROM chapters c JOIN subjects s ON s.id = c.subject_id
+       WHERE c.id = ? AND c.deleted_at IS NULL AND s.deleted_at IS NULL`,
     )
     .get(parent.chapter_id);
   if (!chapter) throw HttpError.notFound('Chapitre introuvable.');
@@ -325,13 +347,15 @@ export async function createSimilarExercise(db, rawExerciseId, rawBody) {
     resources = db
       .prepare(
         `SELECT id, title, type, content, extraction_status FROM resources
-         WHERE id = ? AND chapter_id = ?`,
+         WHERE id = ? AND chapter_id = ? AND deleted_at IS NULL`,
       )
       .all(parent.resource_id, parent.chapter_id);
   }
   if (resources.length === 0) {
     resources = resolveResources(db, parent.chapter_id, undefined).map((resource) => {
-      const full = db.prepare('SELECT content FROM resources WHERE id = ?').get(resource.id);
+      const full = db
+        .prepare('SELECT content FROM resources WHERE id = ? AND deleted_at IS NULL')
+        .get(resource.id);
       return { ...resource, content: full?.content ?? '' };
     });
   }
@@ -509,7 +533,14 @@ export function sanitizeGrading(data) {
  */
 export async function submitExercise(db, uploadsDir, rawExerciseId, rawBody, file = null) {
   const exerciseId = parseId(rawExerciseId);
-  const exercise = db.prepare('SELECT * FROM exercises WHERE id = ?').get(exerciseId);
+  const exercise = db
+    .prepare(
+      `SELECT e.* FROM exercises e
+       JOIN chapters c ON c.id = e.chapter_id AND c.deleted_at IS NULL
+       JOIN subjects s ON s.id = c.subject_id AND s.deleted_at IS NULL
+       WHERE e.id = ?`,
+    )
+    .get(exerciseId);
   if (!exercise) throw HttpError.notFound('Exercice introuvable.');
 
   const body = rawBody === undefined || rawBody === null ? {} : requireObjectBody(rawBody);
@@ -620,7 +651,15 @@ export async function submitExercise(db, uploadsDir, rawExerciseId, rawBody, fil
 /** Informations pour servir la photo de brouillon d'une copie. */
 export function getSubmissionImageInfo(db, uploadsDir, rawId) {
   const id = parseId(rawId);
-  const row = db.prepare('SELECT id, answer_image FROM exercise_submissions WHERE id = ?').get(id);
+  const row = db
+    .prepare(
+      `SELECT s.id, s.answer_image FROM exercise_submissions s
+       JOIN exercises e ON e.id = s.exercise_id
+       JOIN chapters c ON c.id = e.chapter_id AND c.deleted_at IS NULL
+       JOIN subjects su ON su.id = c.subject_id AND su.deleted_at IS NULL
+       WHERE s.id = ?`,
+    )
+    .get(id);
   if (!row) throw HttpError.notFound('Copie introuvable.');
   if (!row.answer_image) throw HttpError.notFound("Cette copie ne contient pas de photo de brouillon.");
   const absolutePath = resolveStoredPath(uploadsDir, row.answer_image);

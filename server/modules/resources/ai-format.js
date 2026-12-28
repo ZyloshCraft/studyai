@@ -258,7 +258,7 @@ function logFormatFailure(id, error) {
 
 async function runFormatting(db, id, content, token) {
   try {
-    const row = db.prepare('SELECT type FROM resources WHERE id = ?').get(id);
+    const row = db.prepare('SELECT type FROM resources WHERE id = ? AND deleted_at IS NULL').get(id);
     if (!row) return;
 
     const result = await formatContentWithAi(
@@ -269,7 +269,7 @@ async function runFormatting(db, id, content, token) {
           if (!isCurrent(db, id, token)) return;
           try {
             db.prepare(
-              "UPDATE resources SET format_progress = ? WHERE id = ? AND format_status = 'pending' AND content = ?",
+              "UPDATE resources SET format_progress = ? WHERE id = ? AND format_status = 'pending' AND content = ? AND deleted_at IS NULL",
             ).run(percent, id, content);
           } catch {
             // Progression indicative : une écriture impossible n'interrompt pas la mise en forme.
@@ -285,7 +285,7 @@ async function runFormatting(db, id, content, token) {
          SET formatted_content = ?, format_status = 'ready', format_error = NULL,
              format_progress = 100, format_provider = ?, format_model = ?,
              formatted_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-         WHERE id = ? AND format_status = 'pending' AND content = ?`,
+         WHERE id = ? AND format_status = 'pending' AND content = ? AND deleted_at IS NULL`,
       )
       .run(result.markdown, result.provider ?? null, result.model ?? null, id, content);
     if (info.changes === 0) return;
@@ -296,7 +296,7 @@ async function runFormatting(db, id, content, token) {
       db.prepare(
         `UPDATE resources
          SET format_status = 'error', format_error = ?, format_progress = 0
-         WHERE id = ? AND format_status = 'pending'`,
+         WHERE id = ? AND format_status = 'pending' AND deleted_at IS NULL`,
       ).run(errorSummary(error), id);
     } catch (updateError) {
       logFormatFailure(id, updateError);
@@ -311,7 +311,7 @@ function startFormatting(db, id, content) {
   const token = Symbol(`format-${id}`);
   activeMap(db).set(id, token);
   const info = db
-    .prepare("UPDATE resources SET format_status = 'pending', format_progress = 0, format_error = NULL WHERE id = ?")
+    .prepare("UPDATE resources SET format_status = 'pending', format_progress = 0, format_error = NULL WHERE id = ? AND deleted_at IS NULL")
     .run(id);
   if (info.changes === 0) return false;
   // Tâche de fond : l'import ou la requête HTTP répondent immédiatement.
@@ -344,7 +344,7 @@ export function resetStaleFormattingJobs(db) {
  */
 export function autoStartFormatting(db, resourceId) {
   try {
-    const row = db.prepare('SELECT id, content, format_status FROM resources WHERE id = ?').get(resourceId);
+    const row = db.prepare('SELECT id, content, format_status FROM resources WHERE id = ? AND deleted_at IS NULL').get(resourceId);
     if (!row || row.format_status === 'pending') return false;
     const content = row.content ?? '';
     if (!content.trim()) return false;
@@ -371,7 +371,7 @@ export function autoStartFormatting(db, resourceId) {
  */
 export function requestResourceFormat(db, rawId) {
   const id = parseId(rawId);
-  const row = db.prepare('SELECT id, content, format_status FROM resources WHERE id = ?').get(id);
+  const row = db.prepare('SELECT id, content, format_status FROM resources WHERE id = ? AND deleted_at IS NULL').get(id);
   if (!row) throw HttpError.notFound('Ressource introuvable.');
   if (row.format_status === 'pending') {
     throw HttpError.conflict('FORMAT_IN_PROGRESS', 'La mise en forme IA de cette ressource est déjà en cours.');

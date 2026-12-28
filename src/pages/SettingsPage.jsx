@@ -43,6 +43,8 @@ import { RootHeader } from '../components/PageHeader.jsx';
 import { ConnectionErrorState, ErrorState, LoadingState } from '../components/States.jsx';
 import { ProviderFormModal } from '../components/ProviderFormModal.jsx';
 import { ProviderTest } from '../components/ProviderTest.jsx';
+import { TrashSection } from '../components/TrashSection.jsx';
+import { useRouter } from '../lib/router.jsx';
 import { moveItem } from '../lib/library.js';
 import { formatNumber } from '../lib/format.js';
 
@@ -1003,7 +1005,7 @@ function AiSettingsPanel() {
 
 export function SettingsPage() {
   const { required, logout } = useAuth();
-  const [tab, setTab] = useState('ia');
+  const { search } = useRouter();
   const tabRefs = useRef([]);
 
   const tabs = useMemo(() => {
@@ -1011,14 +1013,28 @@ export function SettingsPage() {
       { id: 'ia', label: 'IA' },
       { id: 'reading', label: 'Lecture' },
       { id: 'appearance', label: 'Thème' },
+      { id: 'trash', label: 'Corbeille' },
     ];
     if (required) list.push({ id: 'account', label: 'Compte' });
     return list;
   }, [required]);
 
+  const tabFromSearch = useMemo(() => {
+    try {
+      const value = new URLSearchParams(search || '').get('tab');
+      return value && tabs.some((item) => item.id === value) ? value : null;
+    } catch {
+      return null;
+    }
+  }, [search, tabs]);
+
+  const [tab, setTab] = useState(() => tabFromSearch ?? 'ia');
+
+  // Synchronise l'onglet avec l'URL (`/settings?tab=trash`), y compris quand
+  // seule la query change sans remontage de la page.
   useEffect(() => {
-    if (!required && tab === 'account') setTab('ia');
-  }, [required, tab]);
+    setTab(tabFromSearch ?? 'ia');
+  }, [tabFromSearch]);
 
   const activeTab = tabs.some((item) => item.id === tab) ? tab : 'ia';
 
@@ -1039,7 +1055,11 @@ export function SettingsPage() {
     <PageContainer innerClassName="max-w-3xl">
       <RootHeader title="Réglages" />
 
-      <div role="tablist" aria-label="Sections des réglages" className="segmented mb-6">
+      <div
+        role="tablist"
+        aria-label="Sections des réglages"
+        className="segmented settings-tabs mb-6"
+      >
         {tabs.map((item, index) => {
           const active = item.id === activeTab;
           return (
@@ -1089,6 +1109,15 @@ export function SettingsPage() {
         hidden={activeTab !== 'appearance'}
       >
         <AppearanceSection />
+      </div>
+
+      <div
+        role="tabpanel"
+        id="settings-panel-trash"
+        aria-labelledby="settings-tab-trash"
+        hidden={activeTab !== 'trash'}
+      >
+        {activeTab === 'trash' ? <TrashSection /> : null}
       </div>
 
       {required ? (

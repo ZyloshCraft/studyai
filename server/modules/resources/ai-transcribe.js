@@ -176,7 +176,7 @@ function logTranscriptionFailure(id, error) {
 async function runTranscription(db, uploadsDir, id, token) {
   try {
     const row = db
-      .prepare('SELECT id, type, stored_filename, mime_type FROM resources WHERE id = ?')
+      .prepare('SELECT id, type, stored_filename, mime_type FROM resources WHERE id = ? AND deleted_at IS NULL')
       .get(id);
     if (!row) return;
     const imageMime = resolveImageMime(row);
@@ -219,7 +219,7 @@ async function runTranscription(db, uploadsDir, id, token) {
                transcribed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
                formatted_content = NULL, format_status = 'none', format_error = NULL,
                format_progress = 0, format_provider = NULL, format_model = NULL, formatted_at = NULL
-           WHERE id = ? AND transcription_status = 'pending'`,
+           WHERE id = ? AND transcription_status = 'pending' AND deleted_at IS NULL`,
         )
         .run(result.markdown, result.provider ?? null, result.model ?? null, id);
       if (info.changes === 0) return;
@@ -232,7 +232,7 @@ async function runTranscription(db, uploadsDir, id, token) {
       db.prepare(
         `UPDATE resources
          SET transcription_status = 'error', transcription_error = ?
-         WHERE id = ? AND transcription_status = 'pending'`,
+         WHERE id = ? AND transcription_status = 'pending' AND deleted_at IS NULL`,
       ).run(errorSummary(error), id);
     } catch (updateError) {
       logTranscriptionFailure(id, updateError);
@@ -247,7 +247,7 @@ function startTranscription(db, uploadsDir, id) {
   const token = Symbol(`transcribe-${id}`);
   activeMap(db).set(id, token);
   const info = db
-    .prepare("UPDATE resources SET transcription_status = 'pending', transcription_error = NULL WHERE id = ?")
+    .prepare("UPDATE resources SET transcription_status = 'pending', transcription_error = NULL WHERE id = ? AND deleted_at IS NULL")
     .run(id);
   if (info.changes === 0) {
     if (isCurrent(db, id, token)) activeMap(db).delete(id);
@@ -284,7 +284,7 @@ export function resetStaleTranscriptionJobs(db) {
 export function autoStartTranscription(db, uploadsDir, resourceId) {
   try {
     const row = db
-      .prepare('SELECT id, stored_filename, mime_type, transcription_status FROM resources WHERE id = ?')
+      .prepare('SELECT id, stored_filename, mime_type, transcription_status FROM resources WHERE id = ? AND deleted_at IS NULL')
       .get(resourceId);
     if (!row || !row.stored_filename) return false;
     if (!resolveImageMime(row)) return false;
@@ -304,7 +304,7 @@ export function autoStartTranscription(db, uploadsDir, resourceId) {
 export function requestResourceTranscription(db, uploadsDir, rawId) {
   const id = parseId(rawId);
   const row = db
-    .prepare('SELECT id, stored_filename, mime_type, transcription_status FROM resources WHERE id = ?')
+    .prepare('SELECT id, stored_filename, mime_type, transcription_status FROM resources WHERE id = ? AND deleted_at IS NULL')
     .get(id);
   if (!row) throw HttpError.notFound('Ressource introuvable.');
   const imageMime = row.stored_filename ? resolveImageMime(row) : null;

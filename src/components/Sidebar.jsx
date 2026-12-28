@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { ArrowRight, Brain, LayoutDashboard, Search, Settings, X } from 'lucide-react';
+import { ArrowRight, Brain, LayoutDashboard, Search, Settings, TrendingUp, X } from 'lucide-react';
 import { Link, useRouter } from '../lib/router.jsx';
 import { BrandMark } from './BrandMark.jsx';
 import { resourceTypeIcon } from './ResourceTypeBadge.jsx';
@@ -12,6 +12,7 @@ import { resolveRecents, useRecents } from '../lib/recents.js';
 const NAV_ITEMS = [
   { to: '/', label: 'Accueil', icon: LayoutDashboard, match: 'dashboard' },
   { to: '/review', label: 'Réviser', icon: Brain, match: 'review' },
+  { to: '/stats', label: 'Progrès', icon: TrendingUp, match: 'stats' },
   { to: '/search', label: 'Recherche', icon: Search, match: 'search' },
   { to: '/settings', label: 'Réglages', icon: Settings, match: 'settings' },
 ];

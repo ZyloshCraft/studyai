@@ -43,7 +43,7 @@ function loadDueRows(db, today) {
        JOIN questions q ON q.id = ri.question_id
        JOIN chapters c ON c.id = ri.chapter_id
        JOIN subjects s ON s.id = c.subject_id
-       WHERE ri.due_day <= ?
+       WHERE ri.due_day <= ? AND c.deleted_at IS NULL AND s.deleted_at IS NULL
        ORDER BY CASE WHEN ri.last_result = 0 THEN 0 ELSE 1 END, ri.due_day ASC, ri.id ASC`,
     )
     .all(today);
@@ -83,13 +83,15 @@ function getNeglectedChapters(db, today) {
   const chapters = db
     .prepare(
       `SELECT c.id, c.title, c.subject_id, s.name AS subject_name,
-              (SELECT COUNT(*) FROM resources r WHERE r.chapter_id = c.id) AS resource_count
+              (SELECT COUNT(*) FROM resources r WHERE r.chapter_id = c.id AND r.deleted_at IS NULL) AS resource_count
        FROM chapters c
        JOIN subjects s ON s.id = c.subject_id
-       WHERE EXISTS (
-         SELECT 1 FROM resources r
-         WHERE r.chapter_id = c.id AND r.extraction_status = 'ready' AND length(trim(r.content)) > 0
-       )`,
+       WHERE c.deleted_at IS NULL AND s.deleted_at IS NULL
+         AND EXISTS (
+           SELECT 1 FROM resources r
+           WHERE r.chapter_id = c.id AND r.deleted_at IS NULL
+             AND r.extraction_status = 'ready' AND length(trim(r.content)) > 0
+         )`,
     )
     .all();
 
@@ -156,9 +158,34 @@ export function getReviewToday(db, { now = new Date() } = {}) {
   const dueCount = dueRows.length;
   const errorCount = dueRows.filter((row) => row.last_result === 0).length;
   const reviewedToday =
-    Number(db.prepare('SELECT COUNT(*) AS n FROM review_events WHERE reviewed_day = ?').get(today).n) || 0;
-  const totalItems = Number(db.prepare('SELECT COUNT(*) AS n FROM review_items').get().n) || 0;
-  const nextRow = db.prepare('SELECT MIN(due_day) AS day FROM review_items WHERE due_day > ?').get(today);
+    Number(
+      db
+        .prepare(
+          `SELECT COUNT(*) AS n FROM review_events re
+           JOIN chapters c ON c.id = re.chapter_id AND c.deleted_at IS NULL
+           JOIN subjects s ON s.id = c.subject_id AND s.deleted_at IS NULL
+           WHERE re.reviewed_day = ?`,
+        )
+        .get(today).n,
+    ) || 0;
+  const totalItems =
+    Number(
+      db
+        .prepare(
+          `SELECT COUNT(*) AS n FROM review_items ri
+           JOIN chapters c ON c.id = ri.chapter_id AND c.deleted_at IS NULL
+           JOIN subjects s ON s.id = c.subject_id AND s.deleted_at IS NULL`,
+        )
+        .get().n,
+    ) || 0;
+  const nextRow = db
+    .prepare(
+      `SELECT MIN(ri.due_day) AS day FROM review_items ri
+       JOIN chapters c ON c.id = ri.chapter_id AND c.deleted_at IS NULL
+       JOIN subjects s ON s.id = c.subject_id AND s.deleted_at IS NULL
+       WHERE ri.due_day > ?`,
+    )
+    .get(today);
   const items = dueRows.slice(0, REVIEW_PLAN_LIMIT).map((row) => mapPlanItem(row, today));
 
   return {
@@ -190,6 +217,8 @@ function loadReviewRow(db, itemId) {
               q.explanation AS q_explanation, q.origin AS q_origin, q.created_at AS q_created_at
        FROM review_items ri
        JOIN questions q ON q.id = ri.question_id
+       JOIN chapters c ON c.id = ri.chapter_id AND c.deleted_at IS NULL
+       JOIN subjects s ON s.id = c.subject_id AND s.deleted_at IS NULL
        WHERE ri.id = ?`,
     )
     .get(itemId);

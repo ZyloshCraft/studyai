@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { api } from '../lib/api.js';
+import { api, clearApiCache } from '../lib/api.js';
 import { AuthErrorScreen, AuthLoadingScreen, LoginScreen } from '../components/LoginScreen.jsx';
 
 const AuthContext = createContext(null);
@@ -39,6 +39,7 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     const onUnauthorized = () => {
+      clearApiCache();
       setState((previous) => {
         if (previous.phase === 'ready' && previous.required && !previous.authenticated) return previous;
         return { phase: 'ready', required: true, authenticated: false, error: null };
@@ -59,6 +60,7 @@ export function AuthProvider({ children }) {
     } catch {
       // La session expirera d'elle-même : on revient quand même à l'écran de connexion.
     }
+    await clearApiCache();
     setState({ phase: 'ready', required: true, authenticated: false, error: null });
   }, []);
 

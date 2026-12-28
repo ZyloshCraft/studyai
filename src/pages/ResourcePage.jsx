@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   Code2,
   Columns2,
   Copy,
@@ -11,13 +13,16 @@ import {
   Eye,
   FileText,
   Info,
+  List,
   Loader2,
   Pencil,
   Pilcrow,
   RefreshCw,
   ScanText,
+  Search,
   Sparkles,
   Trash2,
+  X,
   Zap,
 } from 'lucide-react';
 import { Link, useRouter } from '../lib/router.jsx';
@@ -26,6 +31,7 @@ import { hasReadyVisionProvider } from '../lib/ai.js';
 import { useLibrary } from '../context/LibraryContext.jsx';
 import { useReading } from '../context/ReadingContext.jsx';
 import { useSettings } from '../context/SettingsContext.jsx';
+import { useTheme } from '../context/ThemeContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { useUi } from '../context/UiContext.jsx';
 import { useLibraryActions } from '../hooks/useLibraryActions.js';
@@ -145,12 +151,23 @@ function ResourceDetailsContent({ resource, isImage }) {
   );
 }
 
+const SAVE_PROGRESS_DELAY = 700;
+const SEARCH_DEBOUNCE_DELAY = 250;
+
+/** Ratio de lecture (0..1) d'un conteneur défilant, ou `null` s'il ne défile pas. */
+function computeScrollRatio(scroller) {
+  const max = scroller.scrollHeight - scroller.clientHeight;
+  if (!(max > 1)) return null;
+  return Math.min(1, Math.max(0, scroller.scrollTop / max));
+}
+
 export function ResourcePage() {
   const { route, navigate } = useRouter();
   const resourceId = route.id;
-  const { subjects, version, refresh: refreshLibrary } = useLibrary();
+  const { subjects, version, refresh: refreshLibrary, setResourceProgress } = useLibrary();
   const { ai } = useSettings();
   const { reading } = useReading();
+  const { reduceMotion } = useTheme();
   const visionReady = hasReadyVisionProvider(ai);
   const ui = useUi();
   const toast = useToast();
@@ -264,6 +281,344 @@ export function ResourcePage() {
     });
   }, [loadedId, loadedTitle, loadedChapterId, contextChapterTitle, contextSubjectName]);
 
+  // ── Contenu et mode effectif (dérivés avant les retours anticipés,
+  //    car les hooks de progression et de recherche en dépendent) ──
+  const rawContent = resource?.content ?? '';
+  const rawHasContent = rawContent.trim().length > 0;
+  const formattedContent = resource?.formattedContent ?? '';
+  const hasFormatted = formattedContent.trim().length > 0;
+  const content = hasFormatted ? formattedContent : rawContent;
+  const hasContent = content.trim().length > 0;
+  const effectiveMode = mode === 'split' && !isDesktop ? 'rendered' : mode;
+  const showRendered = effectiveMode !== 'source';
+  const trackProgress = hasContent && showRendered;
+
+  // ── Progression de lecture ──────────────────────────────────────
+  const [progressState, setProgressState] = useState({ progress: 0, completed: false, ready: false });
+  const progressRef = useRef({ progress: 0, completed: false, loaded: false, resourceId: null });
+  const dirtyProgressRef = useRef(false);
+  const saveTimerRef = useRef(null);
+  const ignoreScrollRef = useRef(false);
+  const restoredForRef = useRef(null);
+  const scrollRafRef = useRef(0);
+  const scrollRef = useRef(null);
+  const contentRef = useRef(null);
+  const canTrackRef = useRef(false);
+  canTrackRef.current = trackProgress;
+
+  // Charge la progression enregistrée une seule fois par ressource.
+  useEffect(() => {
+    let cancelled = false;
+    if (saveTimerRef.current) {
+      clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+    progressRef.current = { progress: 0, completed: false, loaded: false, resourceId };
+    dirtyProgressRef.current = false;
+    ignoreScrollRef.current = false;
+    restoredForRef.current = null;
+    setProgressState({ progress: 0, completed: false, ready: false });
+    api
+      .getResourceProgress(resourceId)
+      .then((data) => {
+        if (cancelled) return;
+        const raw = Number(data?.progress);
+        const progress = Number.isFinite(raw) ? Math.min(1, Math.max(0, raw)) : 0;
+        const completed = Boolean(data?.completed) || progress >= 0.95;
+        progressRef.current = { progress, completed, loaded: true, resourceId };
+        setProgressState({ progress, completed, ready: true });
+        setResourceProgress(resourceId, { progress, completed });
+      })
+      .catch(() => {
+        if (cancelled) return;
+        // Première lecture ou hors ligne sans copie : on démarre à zéro sans bloquer le lecteur.
+        progressRef.current = { progress: 0, completed: false, loaded: true, resourceId };
+        setProgressState({ progress: 0, completed: false, ready: true });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [resourceId, setResourceProgress]);
+
+  const flushProgress = useCallback(
+    ({ keepalive = false } = {}) => {
+      if (saveTimerRef.current) {
+        clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+      const snapshot = progressRef.current;
+      if (!dirtyProgressRef.current || !snapshot.loaded || !canTrackRef.current) return;
+      if (snapshot.resourceId === null || snapshot.resourceId === undefined) return;
+      dirtyProgressRef.current = false;
+      const payload = {
+        progress: Math.round(Math.min(1, Math.max(0, snapshot.progress)) * 10000) / 10000,
+        completed: Boolean(snapshot.completed),
+      };
+      api
+        .saveResourceProgress(snapshot.resourceId, payload, { keepalive })
+        .then(() => {
+          if (progressRef.current.resourceId === snapshot.resourceId) {
+            setResourceProgress(snapshot.resourceId, payload);
+          }
+        })
+        .catch(() => {
+          // Hors ligne ou serveur momentanément indisponible : la progression reste en mémoire
+          // et sera retentée au prochain défilement, à la fermeture ou au retour du réseau.
+          if (progressRef.current.resourceId === snapshot.resourceId) dirtyProgressRef.current = true;
+        });
+    },
+    [setResourceProgress],
+  );
+
+  // Vidage immédiat (keepalive) quand la page est masquée, quittée ou démontée.
+  useEffect(() => {
+    const flush = () => flushProgress({ keepalive: true });
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flush();
+    };
+    window.addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      document.removeEventListener('visibilitychange', onVisibility);
+      flushProgress({ keepalive: true });
+    };
+  }, [flushProgress]);
+
+  // ── Sommaire et recherche intra-cours ───────────────────────────
+  const [panel, setPanel] = useState(null);
+  const [toc, setToc] = useState([]);
+  const [activeHeadingId, setActiveHeadingId] = useState('');
+  const [searchInput, setSearchInput] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [matchCount, setMatchCount] = useState(0);
+  const [currentMatch, setCurrentMatch] = useState(0);
+  const searchInputRef = useRef(null);
+  const highlightQuery = panel === 'search' ? searchQuery : '';
+
+  // Recherche débouncée (~250 ms) pour ne pas retraiter le Markdown à chaque frappe.
+  useEffect(() => {
+    if (panel !== 'search') return undefined;
+    const timer = setTimeout(() => setSearchQuery(searchInput.trim()), SEARCH_DEBOUNCE_DELAY);
+    return () => clearTimeout(timer);
+  }, [panel, searchInput]);
+
+  useEffect(() => {
+    if (panel === 'search') {
+      const focusTimer = setTimeout(() => searchInputRef.current?.focus(), 0);
+      return () => clearTimeout(focusTimer);
+    }
+    return undefined;
+  }, [panel]);
+
+  // Échap referme le panneau actif (sommaire ou recherche).
+  useEffect(() => {
+    if (!panel) return undefined;
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') setPanel(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [panel]);
+
+  // Le sommaire et la recherche n'ont de sens qu'avec le rendu affiché.
+  useEffect(() => {
+    if (!showRendered) setPanel(null);
+  }, [showRendered]);
+
+  // Sommaire : titres h2/h3 porteurs d'un identifiant généré par MarkdownView.
+  useEffect(() => {
+    if (!showRendered || !hasContent) {
+      setToc([]);
+      setActiveHeadingId('');
+      return undefined;
+    }
+    let cancelled = false;
+    const collect = () => {
+      if (cancelled) return;
+      const root = contentRef.current;
+      if (!root) return;
+      const headings = Array.from(root.querySelectorAll('h2[id], h3[id]'))
+        .map((node) => ({
+          id: node.id,
+          text: (node.textContent || '').trim(),
+          level: node.tagName === 'H2' ? 2 : 3,
+        }))
+        .filter((entry) => entry.id && entry.text);
+      setToc(headings);
+      setActiveHeadingId((current) =>
+        headings.some((entry) => entry.id === current) ? current : headings[0]?.id ?? '',
+      );
+    };
+    collect();
+    const raf = requestAnimationFrame(collect);
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(raf);
+    };
+  }, [resourceId, content, showRendered, hasContent]);
+
+  // Restaure la position de lecture une fois le rendu prêt (cible ±2 px, délai de grâce 450 ms).
+  useEffect(() => {
+    if (!progressState.ready || !showRendered || !hasContent) return undefined;
+    if (restoredForRef.current === resourceId) return undefined;
+    const scroller = scrollRef.current;
+    if (!scroller) return undefined;
+    restoredForRef.current = resourceId;
+    const saved = progressRef.current.progress;
+    const max = scroller.scrollHeight - scroller.clientHeight;
+    if (!(max > 1) || !(saved > 0.001) || progressRef.current.completed) return undefined;
+    const target = Math.min(max, Math.max(0, Math.round(saved * max)));
+    if (Math.abs(scroller.scrollTop - target) <= 2) return undefined;
+
+    ignoreScrollRef.current = true;
+    let released = false;
+    let timeoutId = 0;
+    const release = () => {
+      if (released) return;
+      released = true;
+      clearTimeout(timeoutId);
+      scroller.removeEventListener('scroll', checkTarget);
+      ignoreScrollRef.current = false;
+    };
+    const checkTarget = () => {
+      if (Math.abs(scroller.scrollTop - target) <= 2) release();
+    };
+    scroller.addEventListener('scroll', checkTarget, { passive: true });
+    timeoutId = setTimeout(release, 450);
+    scroller.scrollTop = target;
+    if (Math.abs(scroller.scrollTop - target) <= 2) release();
+    return () => {
+      clearTimeout(timeoutId);
+      scroller.removeEventListener('scroll', checkTarget);
+      if (!released) {
+        released = true;
+        ignoreScrollRef.current = false;
+      }
+    };
+  }, [progressState.ready, showRendered, hasContent, resourceId, content]);
+
+  // Défilement du rendu : progression (enregistrement différé 700 ms) et titre courant du sommaire.
+  const handleReaderScroll = useCallback(() => {
+    if (scrollRafRef.current) return;
+    scrollRafRef.current = requestAnimationFrame(() => {
+      scrollRafRef.current = 0;
+      const scroller = scrollRef.current;
+      if (!scroller) return;
+
+      const root = contentRef.current;
+      if (root) {
+        const headings = root.querySelectorAll('h2[id], h3[id]');
+        if (headings.length > 0) {
+          const threshold = scroller.getBoundingClientRect().top + 96;
+          let nextActive = headings[0].id;
+          for (const heading of headings) {
+            if (heading.getBoundingClientRect().top <= threshold) nextActive = heading.id;
+            else break;
+          }
+          setActiveHeadingId((current) => (current === nextActive ? current : nextActive));
+        }
+      }
+
+      if (ignoreScrollRef.current || !canTrackRef.current) return;
+      const ratio = computeScrollRatio(scroller);
+      if (ratio === null) return;
+      const currentProgress = progressRef.current;
+      if (!currentProgress.loaded) return;
+      const nextProgress = Math.max(currentProgress.progress, ratio);
+      const nextCompleted = currentProgress.completed || nextProgress >= 0.95;
+      if (
+        nextProgress - currentProgress.progress <= 0.0005 &&
+        nextCompleted === currentProgress.completed
+      ) {
+        return;
+      }
+      progressRef.current = {
+        ...currentProgress,
+        progress: nextProgress,
+        completed: nextCompleted,
+      };
+      setProgressState((previous) =>
+        previous.progress === nextProgress && previous.completed === nextCompleted
+          ? previous
+          : { ...previous, progress: nextProgress, completed: nextCompleted, ready: true },
+      );
+      dirtyProgressRef.current = true;
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = setTimeout(() => {
+        saveTimerRef.current = null;
+        flushProgress({ keepalive: false });
+      }, SAVE_PROGRESS_DELAY);
+    });
+  }, [flushProgress]);
+
+  useEffect(
+    () => () => {
+      if (scrollRafRef.current) cancelAnimationFrame(scrollRafRef.current);
+      scrollRafRef.current = 0;
+    },
+    [],
+  );
+
+  const handleMatchCount = useCallback((count) => {
+    const safe = Number.isFinite(count) && count > 0 ? Math.floor(count) : 0;
+    setMatchCount(safe);
+    setCurrentMatch(safe > 0 ? 1 : 0);
+  }, []);
+
+  // Met en évidence l'occurrence courante et la centre dans la zone de lecture.
+  useEffect(() => {
+    const root = contentRef.current;
+    if (!root) return;
+    const marks = root.querySelectorAll('mark.reader-match');
+    marks.forEach((mark, index) => {
+      mark.classList.toggle('is-current', index === currentMatch - 1);
+    });
+    if (currentMatch < 1 || currentMatch > marks.length) return;
+    const scroller = scrollRef.current;
+    if (!scroller) return;
+    const active = marks[currentMatch - 1];
+    const markRect = active.getBoundingClientRect();
+    const scrollerRect = scroller.getBoundingClientRect();
+    const delta = markRect.top - scrollerRect.top - (scroller.clientHeight - markRect.height) / 2;
+    scroller.scrollTo({
+      top: Math.max(0, scroller.scrollTop + delta),
+      behavior: reduceMotion ? 'auto' : 'smooth',
+    });
+  }, [currentMatch, matchCount, highlightQuery, content, effectiveMode, reduceMotion]);
+
+  const goNextMatch = useCallback(() => {
+    setCurrentMatch((current) => {
+      if (matchCount <= 0) return 0;
+      return current >= matchCount ? 1 : Math.max(0, current) + 1;
+    });
+  }, [matchCount]);
+
+  const goPrevMatch = useCallback(() => {
+    setCurrentMatch((current) => {
+      if (matchCount <= 0) return 0;
+      return current <= 1 ? matchCount : current - 1;
+    });
+  }, [matchCount]);
+
+  const jumpToHeading = useCallback(
+    (id) => {
+      const scroller = scrollRef.current;
+      const root = contentRef.current;
+      if (!scroller || !root) return;
+      const target = document.getElementById(id);
+      if (!target || !root.contains(target)) return;
+      const delta = target.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+      scroller.scrollTo({
+        top: Math.max(0, scroller.scrollTop + delta - 12),
+        behavior: reduceMotion ? 'auto' : 'smooth',
+      });
+      setActiveHeadingId(id);
+      if (!isDesktop) setPanel(null);
+    },
+    [reduceMotion, isDesktop],
+  );
+
   if (!resource && current.status === 'error') {
     const error = current.error;
     if (error?.code === 'NOT_FOUND' || error?.status === 404) {
@@ -274,10 +629,13 @@ export function ResourcePage() {
             icon={FileText}
             kicker="Ressource introuvable"
             title="Cette ressource n’existe pas ou a été supprimée"
-            description="Retrouvez vos cours depuis l’accueil ou la recherche."
+            description="Elle a peut-être été déplacée dans la corbeille : restaurez-la depuis Réglages › Corbeille, ou retrouvez vos cours depuis l’accueil."
           >
             <Link to="/" className="btn btn-primary">
               Retour à l’accueil
+            </Link>
+            <Link to="/settings?tab=trash" className="btn">
+              Ouvrir la corbeille
             </Link>
           </EmptyState>
         </PageContainer>
@@ -308,12 +666,6 @@ export function ResourcePage() {
     );
   }
 
-  const rawContent = resource.content ?? '';
-  const rawHasContent = rawContent.trim().length > 0;
-  const formattedContent = resource.formattedContent ?? '';
-  const hasFormatted = formattedContent.trim().length > 0;
-  const content = hasFormatted ? formattedContent : rawContent;
-  const hasContent = content.trim().length > 0;
   const formatPending = resource.formatStatus === 'pending';
   const formatProgress =
     Number.isFinite(resource.formatProgress) && resource.formatProgress > 0 && resource.formatProgress <= 100
@@ -333,8 +685,6 @@ export function ResourcePage() {
     resource.transcriptionStatus === 'error'
       ? resource.transcriptionError || 'La transcription IA a échoué.'
       : null;
-  const effectiveMode = mode === 'split' && !isDesktop ? 'rendered' : mode;
-  const showRendered = effectiveMode !== 'source';
   const showSource = effectiveMode !== 'rendered';
   const isSplit = effectiveMode === 'split';
 
@@ -599,7 +949,12 @@ export function ResourcePage() {
             </button>
           </div>
         ) : null}
-        <MarkdownView content={content} className="margin-rule" />
+        <MarkdownView
+          content={content}
+          className="margin-rule"
+          searchQuery={highlightQuery}
+          onMatchCount={handleMatchCount}
+        />
       </>
     );
   } else if (imageSource) {
@@ -919,10 +1274,198 @@ export function ResourcePage() {
         ) : null}
       </div>
 
+      {hasContent ? (
+        <div className="flex shrink-0 items-center gap-1.5 border-b border-line bg-canvas/95 px-2 py-1 sm:px-4">
+          <button
+            type="button"
+            className={`btn btn-ghost btn-sm ${panel === 'toc' ? 'text-accent' : ''}`}
+            aria-expanded={panel === 'toc'}
+            aria-controls="reader-panel-toc"
+            onClick={() => setPanel((current) => (current === 'toc' ? null : 'toc'))}
+            disabled={!showRendered}
+            title={
+              showRendered
+                ? 'Afficher le sommaire du cours'
+                : 'Le sommaire est disponible dans la vue Cours'
+            }
+          >
+            <List size={16} aria-hidden="true" />
+            Sommaire
+            {toc.length > 0 ? <span className="text-dim tabular-nums">· {toc.length}</span> : null}
+          </button>
+          <button
+            type="button"
+            className={`btn btn-ghost btn-sm ${panel === 'search' ? 'text-accent' : ''}`}
+            aria-expanded={panel === 'search'}
+            aria-controls="reader-panel-search"
+            onClick={() => setPanel((current) => (current === 'search' ? null : 'search'))}
+            disabled={!showRendered}
+            title={
+              showRendered
+                ? 'Rechercher un mot dans ce cours'
+                : 'La recherche est disponible dans la vue Cours'
+            }
+          >
+            <Search size={16} aria-hidden="true" />
+            Rechercher
+          </button>
+        </div>
+      ) : null}
+
+      {panel === 'toc' ? (
+        <div
+          id="reader-panel-toc"
+          role="region"
+          aria-label="Sommaire du cours"
+          className="shrink-0 border-b border-line bg-panel/95 px-3 py-1.5 sm:px-4"
+        >
+          {toc.length === 0 ? (
+            <p className="py-2 text-sm text-muted">Ce cours ne contient aucun titre de section.</p>
+          ) : (
+            <nav aria-label="Sommaire du cours" className="max-h-64 overflow-y-auto overscroll-contain">
+              <ol className="py-1">
+                {toc.map((entry) => {
+                  const active = activeHeadingId === entry.id;
+                  return (
+                    <li key={entry.id} className={entry.level === 3 ? 'pl-5' : ''}>
+                      <button
+                        type="button"
+                        onClick={() => jumpToHeading(entry.id)}
+                        aria-current={active ? 'location' : undefined}
+                        className={`flex min-h-11 w-full items-center rounded-lg px-2.5 py-2 text-left text-sm leading-snug transition-colors ${
+                          active
+                            ? 'bg-accent-soft font-medium text-accent-strong'
+                            : 'text-fg hover:bg-surface'
+                        }`}
+                      >
+                        {entry.text}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+            </nav>
+          )}
+        </div>
+      ) : null}
+
+      {panel === 'search' ? (
+        <div
+          id="reader-panel-search"
+          role="region"
+          aria-label="Recherche dans le cours"
+          className="shrink-0 border-b border-line bg-panel/95 px-3 py-2.5 sm:px-4"
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative min-w-0 flex-1 basis-48">
+              <Search
+                size={16}
+                className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-dim"
+                aria-hidden="true"
+              />
+              <input
+                ref={searchInputRef}
+                type="text"
+                inputMode="search"
+                enterKeyHint="search"
+                autoComplete="off"
+                autoCorrect="off"
+                spellCheck="false"
+                value={searchInput}
+                onChange={(event) => setSearchInput(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    event.preventDefault();
+                    if (event.shiftKey) goPrevMatch();
+                    else goNextMatch();
+                  }
+                }}
+                placeholder="Rechercher dans ce cours…"
+                aria-label="Rechercher dans ce cours"
+                className="field h-11 w-full pr-3 pl-9 text-sm"
+              />
+            </div>
+            <div className="flex shrink-0 items-center gap-1">
+              <span
+                role="status"
+                aria-live="polite"
+                className="min-w-14 px-1 text-right text-xs text-muted tabular-nums"
+              >
+                {searchQuery
+                  ? matchCount > 0
+                    ? `${currentMatch} / ${matchCount}`
+                    : 'Aucun résultat'
+                  : ''}
+              </span>
+              <button
+                type="button"
+                className="btn btn-ghost btn-icon btn-sm"
+                onClick={goPrevMatch}
+                disabled={matchCount === 0}
+                aria-label="Occurrence précédente"
+                title="Occurrence précédente (Maj+Entrée)"
+              >
+                <ChevronUp size={18} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost btn-icon btn-sm"
+                onClick={goNextMatch}
+                disabled={matchCount === 0}
+                aria-label="Occurrence suivante"
+                title="Occurrence suivante (Entrée)"
+              >
+                <ChevronDown size={18} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost btn-icon btn-sm"
+                onClick={() => setPanel(null)}
+                aria-label="Fermer la recherche"
+                title="Fermer (Échap)"
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {trackProgress && progressState.ready ? (
+        <div
+          role="progressbar"
+          aria-label="Progression de lecture"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(progressState.progress * 100)}
+          aria-valuetext={
+            progressState.completed
+              ? `Terminé — ${Math.round(progressState.progress * 100)} % lu`
+              : `${Math.round(progressState.progress * 100)} % lu`
+          }
+          title={
+            progressState.completed
+              ? 'Lecture terminée'
+              : `Progression de lecture : ${Math.round(progressState.progress * 100)} %`
+          }
+          className="h-0.5 w-full shrink-0 overflow-hidden bg-transparent"
+        >
+          <div
+            className="h-full bg-accent"
+            style={{ width: `${Math.round(progressState.progress * 100)}%` }}
+          />
+        </div>
+      ) : null}
+
       {isSplit ? (
         <div className="grid min-h-0 flex-1 lg:grid-cols-2">
-          <div className="min-w-0 overflow-y-auto border-r border-line">
+          <div
+            ref={scrollRef}
+            onScroll={handleReaderScroll}
+            className="min-w-0 overflow-y-auto border-r border-line"
+          >
             <div
+              ref={contentRef}
               className={`reading-surface reading-size-${reading.size} mx-auto w-full ${readingWidthClass} px-5 py-6 sm:px-8 sm:py-10`}
             >
               {renderedBody}
@@ -931,8 +1474,13 @@ export function ResourcePage() {
           {sourcePanel}
         </div>
       ) : showRendered ? (
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        <div
+          ref={scrollRef}
+          onScroll={handleReaderScroll}
+          className="min-h-0 flex-1 overflow-y-auto"
+        >
           <div
+            ref={contentRef}
             className={`reading-surface reading-size-${reading.size} mx-auto w-full ${readingWidthClass} px-5 py-6 sm:px-8 sm:py-10`}
           >
             {renderedBody}

@@ -13,20 +13,26 @@ PRAGMA foreign_keys = ON;
 -- ─────────────────────────────────────────────────────────────────────────────
 
 CREATE TABLE IF NOT EXISTS subjects (
-  id         INTEGER PRIMARY KEY AUTOINCREMENT,
-  name       TEXT NOT NULL COLLATE NOCASE UNIQUE CHECK (length(trim(name)) > 0),
-  position   INTEGER NOT NULL DEFAULT 0 CHECK (position >= 0),
-  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  name         TEXT NOT NULL COLLATE NOCASE UNIQUE CHECK (length(trim(name)) > 0),
+  position     INTEGER NOT NULL DEFAULT 0 CHECK (position >= 0),
+  -- Corbeille : la ligne reste en base 30 jours. Le nom original est conservé
+  -- dans deleted_name et `name` porte un marqueur unique le temps de la suppression.
+  deleted_at   TEXT,
+  deleted_name TEXT,
+  created_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  updated_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
 
 CREATE TABLE IF NOT EXISTS chapters (
-  id         INTEGER PRIMARY KEY AUTOINCREMENT,
-  subject_id INTEGER NOT NULL REFERENCES subjects(id) ON DELETE CASCADE,
-  title      TEXT NOT NULL COLLATE NOCASE CHECK (length(trim(title)) > 0),
-  position   INTEGER NOT NULL DEFAULT 0 CHECK (position >= 0),
-  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  subject_id   INTEGER NOT NULL REFERENCES subjects(id) ON DELETE CASCADE,
+  title        TEXT NOT NULL COLLATE NOCASE CHECK (length(trim(title)) > 0),
+  position     INTEGER NOT NULL DEFAULT 0 CHECK (position >= 0),
+  deleted_at   TEXT,
+  deleted_name TEXT,
+  created_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  updated_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
   UNIQUE (subject_id, title)
 );
 
@@ -62,10 +68,22 @@ CREATE TABLE IF NOT EXISTS resources (
   transcription_model    TEXT,
   transcribed_at         TEXT,
   position          INTEGER NOT NULL DEFAULT 0 CHECK (position >= 0),
+  -- Corbeille : voir subjects.deleted_at / deleted_name.
+  deleted_at        TEXT,
+  deleted_name      TEXT,
   created_at        TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
   updated_at        TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
   UNIQUE (chapter_id, title),
   CHECK (source_kind <> 'file' OR stored_filename IS NOT NULL)
+);
+
+-- Progression de lecture : position de défilement (0 à 1) mémorisée côté serveur
+-- pour retrouver le même endroit sur PC et sur Android.
+CREATE TABLE IF NOT EXISTS reading_progress (
+  resource_id INTEGER PRIMARY KEY REFERENCES resources(id) ON DELETE CASCADE,
+  progress    REAL NOT NULL DEFAULT 0 CHECK (progress >= 0 AND progress <= 1),
+  completed   INTEGER NOT NULL DEFAULT 0 CHECK (completed IN (0, 1)),
+  updated_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
 
 -- Découpage du contenu des ressources pour l'ancrage documentaire (sélection
@@ -259,6 +277,10 @@ CREATE TABLE IF NOT EXISTS daily_activity (
 -- Index
 -- ─────────────────────────────────────────────────────────────────────────────
 
+CREATE INDEX IF NOT EXISTS idx_subjects_deleted      ON subjects (deleted_at);
+CREATE INDEX IF NOT EXISTS idx_chapters_deleted      ON chapters (deleted_at);
+CREATE INDEX IF NOT EXISTS idx_resources_deleted     ON resources (deleted_at);
+CREATE INDEX IF NOT EXISTS idx_reading_progress_at   ON reading_progress (updated_at);
 CREATE INDEX IF NOT EXISTS idx_chapters_subject      ON chapters (subject_id, position);
 CREATE INDEX IF NOT EXISTS idx_resources_chapter     ON resources (chapter_id, position);
 CREATE INDEX IF NOT EXISTS idx_chunks_resource       ON resource_chunks (resource_id, chunk_index);
@@ -317,6 +339,12 @@ CREATE TRIGGER IF NOT EXISTS trg_daily_activity_updated_at
 AFTER UPDATE ON daily_activity FOR EACH ROW WHEN NEW.updated_at = OLD.updated_at
 BEGIN
   UPDATE daily_activity SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE day = NEW.day;
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_reading_progress_updated_at
+AFTER UPDATE ON reading_progress FOR EACH ROW WHEN NEW.updated_at = OLD.updated_at
+BEGIN
+  UPDATE reading_progress SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE resource_id = NEW.resource_id;
 END;
 
 CREATE TRIGGER IF NOT EXISTS trg_review_items_updated_at

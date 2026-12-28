@@ -45,7 +45,10 @@ function getThreadRow(db, threadId) {
   return db
     .prepare(
       `SELECT t.*, (SELECT COUNT(*) FROM chat_messages m WHERE m.thread_id = t.id) AS message_count
-       FROM chat_threads t WHERE t.id = ?`,
+       FROM chat_threads t
+       JOIN chapters c ON c.id = t.chapter_id AND c.deleted_at IS NULL
+       JOIN subjects s ON s.id = c.subject_id AND s.deleted_at IS NULL
+       WHERE t.id = ?`,
     )
     .get(threadId);
 }
@@ -53,7 +56,9 @@ function getThreadRow(db, threadId) {
 /** Vérifie qu'une ressource appartient au chapitre (pour la portée d'une discussion). */
 function findChapterResource(db, chapterId, resourceId) {
   const row = db
-    .prepare('SELECT id, title, type, content, extraction_status FROM resources WHERE id = ? AND chapter_id = ?')
+    .prepare(
+      'SELECT id, title, type, content, extraction_status FROM resources WHERE id = ? AND chapter_id = ? AND deleted_at IS NULL',
+    )
     .get(resourceId, chapterId);
   if (!row) {
     throw HttpError.badRequest("La ressource sélectionnée n'appartient pas à ce chapitre.");
@@ -72,7 +77,7 @@ export function listChatThreads(db, rawChapterId, rawResourceId = undefined) {
   if (hasFilter) {
     const resourceId = parseId(rawResourceId, 'Identifiant de ressource');
     const resource = db
-      .prepare('SELECT id FROM resources WHERE id = ? AND chapter_id = ?')
+      .prepare('SELECT id FROM resources WHERE id = ? AND chapter_id = ? AND deleted_at IS NULL')
       .get(resourceId, chapter.id);
     if (!resource) throw HttpError.notFound('Ressource introuvable dans ce chapitre.');
     rows = db
@@ -111,7 +116,7 @@ export function getChatThread(db, rawId) {
 /** Modifie le mode (normal / socratique) et/ou le titre d'une discussion. */
 export function updateChatThread(db, rawId, rawBody) {
   const id = parseId(rawId, 'Identifiant de discussion');
-  const thread = db.prepare('SELECT id FROM chat_threads WHERE id = ?').get(id);
+  const thread = getThreadRow(db, id);
   if (!thread) throw HttpError.notFound('Discussion introuvable.');
 
   const body = requireObjectBody(rawBody);
@@ -345,7 +350,7 @@ export async function convertMessageToQuestion(db, rawMessageId, rawBody = undef
     rejectUnknownKeys(rawBody, []);
   }
 
-  const thread = db.prepare('SELECT * FROM chat_threads WHERE id = ?').get(message.thread_id);
+  const thread = getThreadRow(db, message.thread_id);
   if (!thread) throw HttpError.notFound('Discussion introuvable.');
 
   const result = await generateJson(db, {

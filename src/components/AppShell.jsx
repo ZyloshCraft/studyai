@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { WifiOff } from 'lucide-react';
 import { Sidebar } from './Sidebar.jsx';
 import { MobileNav } from './MobileNav.jsx';
 import { CommandPalette } from './CommandPalette.jsx';
@@ -10,7 +11,7 @@ import { useRouter } from '../lib/router.jsx';
 import { useSwipeBack } from '../hooks/useSwipeBack.js';
 import { findChapter, findResource } from '../lib/library.js';
 
-const ROOT_ROUTES = new Set(['dashboard', 'review', 'search', 'settings']);
+const ROOT_ROUTES = new Set(['dashboard', 'review', 'stats', 'search', 'settings']);
 
 /** Cible de repli quand le geste retour n'a pas d'entrée d'historique interne à dépiler. */
 function swipeFallback(route, subjects) {
@@ -26,10 +27,14 @@ function swipeFallback(route, subjects) {
   return '/';
 }
 
+function readOnline() {
+  return typeof navigator === 'undefined' ? true : navigator.onLine !== false;
+}
+
 /**
  * Coque de l'application : barre latérale desktop / tiroir mobile (masqués en mode
- * concentration), contenu à transitions orientées, navigation basse sur les racines,
- * geste de retour tactile, palette, modales et panneau d'entraînement.
+ * concentration), bannière hors ligne, contenu à transitions orientées, navigation
+ * basse sur les racines, geste de retour tactile, palette, modales et panneau d'entraînement.
  */
 export function AppShell({ children }) {
   const { pathname, route, transition, back } = useRouter();
@@ -44,6 +49,8 @@ export function AppShell({ children }) {
     runBack,
   } = useUi();
   const { subjects } = useLibrary();
+  const [online, setOnline] = useState(readOnline);
+  const [servedFromCache, setServedFromCache] = useState(false);
 
   const reviewSession = route.name === 'review' && Boolean(reviewFocus);
   const focusMode = route.name === 'resource' || reviewSession;
@@ -64,15 +71,52 @@ export function AppShell({ children }) {
     onComplete: handleSwipeComplete,
   });
 
+  useEffect(() => {
+    const handleOnline = () => {
+      setOnline(true);
+      setServedFromCache(false);
+    };
+    const handleOffline = () => setOnline(false);
+    const handleCachedResponse = () => setServedFromCache(true);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    window.addEventListener('studyai:offline-response', handleCachedResponse);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('studyai:offline-response', handleCachedResponse);
+    };
+  }, []);
+
   // Changer de page referme le panneau d’entraînement (il est lié à un chapitre précis).
   useEffect(() => {
     closePractice();
   }, [pathname, closePractice]);
 
+  const showOfflineBanner = !online || servedFromCache;
+
   return (
     <div className="app-grid flex h-dvh overflow-hidden">
       {!focusMode ? <Sidebar /> : null}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div
+        className="app-main-column flex min-w-0 flex-1 flex-col"
+        data-offline={showOfflineBanner ? 'true' : undefined}
+      >
+        {showOfflineBanner ? (
+          <div
+            role="status"
+            aria-live="polite"
+            data-offline-banner=""
+            className="offline-banner flex shrink-0 items-center justify-center gap-2 px-3 py-1.5 text-xs leading-snug font-medium"
+          >
+            <WifiOff size={14} className="shrink-0" aria-hidden="true" />
+            <span className="min-w-0 text-center">
+              {!online
+                ? 'Hors ligne — les données enregistrées restent consultables ; les modifications attendent le réseau.'
+                : 'Serveur injoignable — affichage des dernières données enregistrées.'}
+            </span>
+          </div>
+        ) : null}
         <main id="contenu" className="relative min-h-0 flex-1 overflow-hidden">
           {canSwipeBack && !gestureBlocked ? (
             <div

@@ -13,6 +13,7 @@ export function parseRoute(pathname) {
   if (path === '/settings') return { name: 'settings' };
   if (path === '/search') return { name: 'search' };
   if (path === '/review') return { name: 'review' };
+  if (path === '/stats') return { name: 'stats' };
   return { name: 'not-found', path };
 }
 

@@ -40,10 +40,13 @@ export function ChapterPage() {
         <EmptyState
           icon={BookOpen}
           title="Ce chapitre n’existe pas ou a été supprimé"
-          description="Revenez à l’accueil pour retrouver la bibliothèque."
+          description="Il a peut-être été déplacé dans la corbeille : restaurez-le depuis Réglages › Corbeille, ou revenez à l’accueil pour retrouver la bibliothèque."
         >
           <Link to="/" className="btn btn-primary">
             Retour à l’accueil
+          </Link>
+          <Link to="/settings?tab=trash" className="btn">
+            Ouvrir la corbeille
           </Link>
         </EmptyState>
       </PageContainer>

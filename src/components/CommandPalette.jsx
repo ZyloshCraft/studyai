@@ -13,6 +13,7 @@ import {
   Search,
   Settings,
   Sun,
+  TrendingUp,
   Upload,
 } from 'lucide-react';
 import { useRouter } from '../lib/router.jsx';
@@ -135,6 +136,15 @@ export function CommandPalette() {
         run: () => navigate('/review'),
       },
       {
+        id: 'action-stats',
+        group: 'Navigation',
+        label: 'Progrès',
+        hint: 'Statistiques, réussite par matière et activité',
+        keywords: 'progres statistiques stats reussite activite memoire retention niveau xp serie',
+        icon: TrendingUp,
+        run: () => navigate('/stats'),
+      },
+      {
         id: 'action-search',
         group: 'Navigation',
         label: 'Recherche',
@@ -147,8 +157,8 @@ export function CommandPalette() {
         id: 'action-settings',
         group: 'Navigation',
         label: 'Réglages',
-        hint: 'IA, apparence et compte',
-        keywords: 'reglages configuration ia provider openrouter mistral github ollama apparence theme compte',
+        hint: 'IA, lecture, apparence, corbeille et compte',
+        keywords: 'reglages configuration ia provider openrouter mistral github ollama apparence theme lecture corbeille compte',
         icon: Settings,
         run: () => navigate('/settings'),
       },

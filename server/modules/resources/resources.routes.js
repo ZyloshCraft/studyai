@@ -4,6 +4,7 @@ import multer from 'multer';
 import { MAX_UPLOAD_BYTES } from './text-extraction.js';
 import { requestResourceFormat } from './ai-format.js';
 import { requestResourceTranscription } from './ai-transcribe.js';
+import { getReadingProgress, saveReadingProgress } from './reading-progress.service.js';
 import {
   createResource,
   deleteResource,
@@ -65,6 +66,15 @@ export function createResourcesRouter(db, uploadsDir, options = {}) {
   // Réordonnancement : doit être déclaré avant /resources/:id.
   router.put('/resources/reorder', (req, res) => {
     res.json(reorderResources(db, req.body));
+  });
+
+  // Progression de lecture (0 à 1) : GET pour relire, PUT pour enregistrer.
+  router.get('/resources/:id/progress', (req, res) => {
+    res.json(getReadingProgress(db, req.params.id));
+  });
+
+  router.put('/resources/:id/progress', (req, res) => {
+    res.json(saveReadingProgress(db, req.params.id, req.body));
   });
 
   // Fichier d'origine (PDF, image) servi en ligne pour le lecteur.

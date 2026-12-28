@@ -447,7 +447,7 @@ export function listQuizSessions(db, rawChapterId) {
  */
 export function deleteQuizSession(db, rawId) {
   const id = parseId(rawId);
-  const session = db.prepare('SELECT id FROM quiz_sessions WHERE id = ?').get(id);
+  const session = getLiveSessionRow(db, id);
   if (!session) throw HttpError.notFound('Série de quiz introuvable.');
 
   transaction(db, () => {
@@ -521,9 +521,21 @@ function computeResults(session, rows) {
 }
 
 /** Détail complet d'une session : questions, feedback selon la règle de révélation, résultats. */
+/** Série active : son chapitre et sa matière doivent être hors corbeille. */
+function getLiveSessionRow(db, id) {
+  return db
+    .prepare(
+      `SELECT qs.* FROM quiz_sessions qs
+       JOIN chapters c ON c.id = qs.chapter_id AND c.deleted_at IS NULL
+       JOIN subjects s ON s.id = c.subject_id AND s.deleted_at IS NULL
+       WHERE qs.id = ?`,
+    )
+    .get(id);
+}
+
 export function getQuizSession(db, rawId) {
   const id = parseId(rawId);
-  const session = db.prepare('SELECT * FROM quiz_sessions WHERE id = ?').get(id);
+  const session = getLiveSessionRow(db, id);
   if (!session) throw HttpError.notFound('Série de quiz introuvable.');
 
   const rows = loadJoinedQuestions(db, id);
@@ -647,7 +659,7 @@ export async function checkSemanticEquivalence(db, { question, userAnswer }) {
 export async function answerQuizQuestion(db, rawSessionId, rawPosition, rawBody) {
   const sessionId = parseId(rawSessionId);
   const position = parsePosition(rawPosition);
-  const session = db.prepare('SELECT * FROM quiz_sessions WHERE id = ?').get(sessionId);
+  const session = getLiveSessionRow(db, sessionId);
   if (!session) throw HttpError.notFound('Série de quiz introuvable.');
   if (session.status === 'completed') {
     throw HttpError.conflict('SESSION_COMPLETED', 'Cette série est déjà terminée.');
@@ -696,7 +708,7 @@ export async function answerQuizQuestion(db, rawSessionId, rawPosition, rawBody)
   }
 
   const outcome = transaction(db, () => {
-    const fresh = db.prepare('SELECT * FROM quiz_sessions WHERE id = ?').get(sessionId);
+    const fresh = getLiveSessionRow(db, sessionId);
     if (!fresh) throw HttpError.notFound('Série de quiz introuvable.');
     if (fresh.status === 'completed') {
       throw HttpError.conflict('SESSION_COMPLETED', 'Cette série est déjà terminée.');
@@ -795,7 +807,7 @@ export async function answerQuizQuestion(db, rawSessionId, rawPosition, rawBody)
  */
 export function completeQuizSession(db, rawSessionId) {
   const sessionId = parseId(rawSessionId);
-  const session = db.prepare('SELECT * FROM quiz_sessions WHERE id = ?').get(sessionId);
+  const session = getLiveSessionRow(db, sessionId);
   if (!session) throw HttpError.notFound('Série de quiz introuvable.');
 
   let alreadyCompleted = session.status === 'completed';
@@ -803,7 +815,8 @@ export function completeQuizSession(db, rawSessionId) {
 
   if (!alreadyCompleted) {
     transaction(db, () => {
-      const fresh = db.prepare('SELECT * FROM quiz_sessions WHERE id = ?').get(sessionId);
+      const fresh = getLiveSessionRow(db, sessionId);
+      if (!fresh) throw HttpError.notFound('Série de quiz introuvable.');
       if (fresh.status === 'completed') {
         alreadyCompleted = true;
         return;
