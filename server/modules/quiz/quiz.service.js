@@ -4,6 +4,7 @@ import { transaction } from '../../db/index.js';
 import { generateJson } from '../ai/generate.js';
 import { XP, getGamificationSummary, grantXp } from '../gamification/gamification.service.js';
 import { assertChapter, buildContextExcerpt, generationInfo, resolveResources } from '../practice/context.js';
+import { attachQuestionPassage } from '../practice/passages.js';
 import { recordQuizMistake } from '../review/review-schedule.js';
 import {
   QUIZ_DIFFICULTIES,
@@ -564,6 +565,7 @@ export function getQuizSession(db, rawId) {
         userAnswerDisplay: userAnswerLabel,
         isCorrect: row.sq_is_correct === 1,
       });
+      attachQuestionPassage(db, question, feedback, row.sq_is_correct === 1);
     } else {
       feedback = { revealed: false };
     }
@@ -787,6 +789,7 @@ export async function answerQuizQuestion(db, rawSessionId, rawPosition, rawBody)
         semantic: semanticAccepted,
       })
     : { revealed: false };
+  if (reveal) attachQuestionPassage(db, question, feedback, correct);
 
   return {
     position,

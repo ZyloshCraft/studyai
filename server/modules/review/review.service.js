@@ -15,6 +15,7 @@ import {
   matchesAcceptedAnswer,
   parseAnswerValue,
 } from '../quiz/quiz.service.js';
+import { attachQuestionPassage } from '../practice/passages.js';
 import {
   REVIEW_NEGLECT_DAYS,
   REVIEW_NEGLECT_LIMIT,
@@ -338,6 +339,7 @@ export async function answerReviewItem(db, rawItemId, rawBody, { now = new Date(
     isCorrect: correct,
     semantic: semanticAccepted,
   });
+  attachQuestionPassage(db, question, feedback, correct);
 
   return {
     itemId,

@@ -38,6 +38,7 @@ import { useUi } from '../../context/UiContext.jsx';
 import { useCtrlEnter } from '../../hooks/useCtrlEnter.js';
 import { GenerationBadge } from '../GenerationBadge.jsx';
 import { MarkdownView } from '../MarkdownView.jsx';
+import { CoursePassage } from '../CoursePassage.jsx';
 import { LoadingState } from '../States.jsx';
 import { InlineError, InlineNote, ResourceChecklist, initialResourceSelection } from './Shared.jsx';
 
@@ -389,6 +390,11 @@ export function ExercisesTab({ chapterId, resources, presetResourceIds, active =
   const busy = correcting || generatingSimilar;
   const latest = exercise?.submissions?.[0] ?? null;
   const correction = latest?.grading ?? null;
+  const passageByError = new Map(
+    (Array.isArray(latest?.coursePassages) ? latest.coursePassages : [])
+      .filter((entry) => entry && Number.isInteger(entry.errorIndex))
+      .map((entry) => [entry.errorIndex, entry]),
+  );
   const latestLiveGeneration = liveExercise.exerciseId === exercise?.id ? liveExercise.generation : null;
   const correctionLiveGeneration =
     liveCorrection.submissionId !== null && latest && liveCorrection.submissionId === latest.id
@@ -784,6 +790,9 @@ export function ExercisesTab({ chapterId, resources, presetResourceIds, active =
                               {item.conseil}
                             </p>
                           ) : null}
+                          {passageByError.has(index) ? (
+                            <CoursePassage passage={passageByError.get(index)} className="mt-2.5" />
+                          ) : null}
                         </li>
                       ))}
                     </ul>
@@ -979,7 +988,7 @@ export function ExercisesTab({ chapterId, resources, presetResourceIds, active =
                 ) : (
                   <>
                     Rédigez votre réponse en texte ou{' '}
-                    <Link to="/settings" className="link-accent">
+                    <Link to="/settings" className="link-accent inline-flex min-h-11 items-center">
                       configurez un modèle vision dans Paramètres
                     </Link>
                     .

@@ -35,6 +35,7 @@ import { useUi } from '../../context/UiContext.jsx';
 import { useCtrlEnter } from '../../hooks/useCtrlEnter.js';
 import { MarkdownView } from '../MarkdownView.jsx';
 import { GenerationBadge } from '../GenerationBadge.jsx';
+import { CoursePassage } from '../CoursePassage.jsx';
 import { LoadingState } from '../States.jsx';
 import { InlineError, ResourceChecklist, initialResourceSelection } from './Shared.jsx';
 
@@ -146,6 +147,10 @@ function ReviewCard({ question }) {
             <MarkdownView content={question.feedback.explanation} />
           </div>
         </div>
+      ) : null}
+
+      {question.answered && !question.isCorrect && question.feedback?.coursePassage ? (
+        <CoursePassage passage={question.feedback.coursePassage} className="mt-3" />
       ) : null}
     </li>
   );
@@ -1169,6 +1174,10 @@ export function QuizTab({ chapterId, resources, presetResourceIds, allowedKinds,
                     <MarkdownView content={current.feedback.explanation ?? ''} />
                   </div>
                 </div>
+
+                {!current.isCorrect && current.feedback.coursePassage ? (
+                  <CoursePassage passage={current.feedback.coursePassage} className="mt-3" />
+                ) : null}
               </div>
             ) : null}
 

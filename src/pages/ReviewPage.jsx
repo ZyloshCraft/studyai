@@ -26,6 +26,7 @@ import { PushedBar, RootHeader } from '../components/PageHeader.jsx';
 import { ErrorState, LoadingState } from '../components/States.jsx';
 import { InlineError } from '../components/practice/Shared.jsx';
 import { MarkdownView } from '../components/MarkdownView.jsx';
+import { CoursePassage } from '../components/CoursePassage.jsx';
 import { useCtrlEnter } from '../hooks/useCtrlEnter.js';
 import { CHOICE_KINDS, MAX_QUIZ_TEXT_CHARS, difficultyLabel, quizKindLabel } from '../lib/practice.js';
 import { formatNumber, pluralize } from '../lib/format.js';
@@ -677,6 +678,10 @@ function ReviewSession({ initialItems, plan, onPlanUpdate, onExit, onContinue, o
                     <MarkdownView content={result.feedback.explanation} />
                   </div>
                 </div>
+              ) : null}
+
+              {!isCorrect && result.feedback?.coursePassage ? (
+                <CoursePassage passage={result.feedback.coursePassage} className="mt-3" />
               ) : null}
 
               {result.schedule ? (

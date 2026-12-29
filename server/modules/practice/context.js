@@ -89,7 +89,7 @@ function foldText(text) {
     .toLowerCase();
 }
 
-function extractKeywords(text) {
+export function extractKeywords(text) {
   const tokens = foldText(text).match(/[a-z0-9]{3,}/g) ?? [];
   return new Set(tokens.filter((token) => !STOPWORDS.has(token)));
 }

@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  BookOpen,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -162,8 +163,16 @@ function computeScrollRatio(scroller) {
 }
 
 export function ResourcePage() {
-  const { route, navigate } = useRouter();
+  const { route, navigate, search } = useRouter();
   const resourceId = route.id;
+  // Passage ciblé depuis une erreur d'entraînement : `/resources/:id?passage=<sectionId>&extrait=<mot-clé>`.
+  const passage = useMemo(() => {
+    const params = new URLSearchParams(search || '');
+    const sectionId = (params.get('passage') || '').trim();
+    const highlight = (params.get('extrait') || '').trim();
+    if (!sectionId && !highlight) return null;
+    return { sectionId, highlight };
+  }, [search]);
   const { subjects, version, refresh: refreshLibrary, setResourceProgress } = useLibrary();
   const { ai } = useSettings();
   const { reading } = useReading();
@@ -394,7 +403,16 @@ export function ResourcePage() {
   const [matchCount, setMatchCount] = useState(0);
   const [currentMatch, setCurrentMatch] = useState(0);
   const searchInputRef = useRef(null);
-  const highlightQuery = panel === 'search' ? searchQuery : '';
+  const passageRef = useRef(null);
+  passageRef.current = passage;
+  const passageAppliedRef = useRef(null);
+  const highlightQuery = panel === 'search' ? searchQuery : (passage?.highlight ?? '');
+
+  // Un passage ciblé s'affiche toujours dans la vue Cours (jamais en Source brute).
+  useEffect(() => {
+    if (!passage) return;
+    setMode((current) => (current === 'source' ? 'rendered' : current));
+  }, [passage]);
 
   // Recherche débouncée (~250 ms) pour ne pas retraiter le Markdown à chaque frappe.
   useEffect(() => {
@@ -461,6 +479,11 @@ export function ResourcePage() {
   // Restaure la position de lecture une fois le rendu prêt (cible ±2 px, délai de grâce 450 ms).
   useEffect(() => {
     if (!progressState.ready || !showRendered || !hasContent) return undefined;
+    // Un passage ciblé pilote lui-même le défilement : la position mémorisée ne doit pas l'écraser.
+    if (passage) {
+      restoredForRef.current = resourceId;
+      return undefined;
+    }
     if (restoredForRef.current === resourceId) return undefined;
     const scroller = scrollRef.current;
     if (!scroller) return undefined;
@@ -496,7 +519,7 @@ export function ResourcePage() {
         ignoreScrollRef.current = false;
       }
     };
-  }, [progressState.ready, showRendered, hasContent, resourceId, content]);
+  }, [progressState.ready, showRendered, hasContent, resourceId, content, passage]);
 
   // Défilement du rendu : progression (enregistrement différé 700 ms) et titre courant du sommaire.
   const handleReaderScroll = useCallback(() => {
@@ -563,7 +586,28 @@ export function ResourcePage() {
   const handleMatchCount = useCallback((count) => {
     const safe = Number.isFinite(count) && count > 0 ? Math.floor(count) : 0;
     setMatchCount(safe);
-    setCurrentMatch(safe > 0 ? 1 : 0);
+    if (safe <= 0) {
+      setCurrentMatch(0);
+      return;
+    }
+    const active = passageRef.current;
+    if (!active) {
+      setCurrentMatch(1);
+      return;
+    }
+    // Passage ciblé : on privilégie l'occurrence située après le titre de la section.
+    const root = contentRef.current;
+    const heading = active.sectionId ? document.getElementById(active.sectionId) : null;
+    if (root && heading && root.contains(heading)) {
+      const marks = root.querySelectorAll('mark.reader-match');
+      for (let index = 0; index < marks.length; index += 1) {
+        if (heading.compareDocumentPosition(marks[index]) & Node.DOCUMENT_POSITION_FOLLOWING) {
+          setCurrentMatch(index + 1);
+          return;
+        }
+      }
+    }
+    setCurrentMatch(0);
   }, []);
 
   // Met en évidence l'occurrence courante et la centre dans la zone de lecture.
@@ -586,6 +630,37 @@ export function ResourcePage() {
       behavior: reduceMotion ? 'auto' : 'smooth',
     });
   }, [currentMatch, matchCount, highlightQuery, content, effectiveMode, reduceMotion]);
+
+  // Passage ciblé : positionne sur la première occurrence après le titre visé,
+  // sinon sur le titre lui-même, sinon en haut du cours.
+  useEffect(() => {
+    if (!passage || !showRendered || !hasContent) return;
+    const root = contentRef.current;
+    const scroller = scrollRef.current;
+    if (!root || !scroller) return;
+    const key = `${resourceId}|${passage.sectionId}|${passage.highlight}|${effectiveMode}|${content.length}`;
+    const applied = passageAppliedRef.current;
+    if (applied && applied.key === key && applied.content === content) return;
+
+    const heading = passage.sectionId ? document.getElementById(passage.sectionId) : null;
+    const validHeading = heading && root.contains(heading) ? heading : null;
+    passageAppliedRef.current = { key, content };
+    if (validHeading) {
+      const marks = root.querySelectorAll('mark.reader-match');
+      for (let index = 0; index < marks.length; index += 1) {
+        if (validHeading.compareDocumentPosition(marks[index]) & Node.DOCUMENT_POSITION_FOLLOWING) {
+          // L'occurrence courante est déjà choisie par `handleMatchCount` : l'effet de centrage s'en charge.
+          return;
+        }
+      }
+    }
+    const scrollerRect = scroller.getBoundingClientRect();
+    const top = validHeading
+      ? Math.max(0, scroller.scrollTop + validHeading.getBoundingClientRect().top - scrollerRect.top - 12)
+      : 0;
+    scroller.scrollTo({ top, behavior: reduceMotion ? 'auto' : 'smooth' });
+    if (validHeading) setActiveHeadingId(validHeading.id);
+  }, [passage, showRendered, hasContent, content, resourceId, effectiveMode, reduceMotion]);
 
   const goNextMatch = useCallback(() => {
     setCurrentMatch((current) => {
@@ -1190,6 +1265,8 @@ export function ResourcePage() {
     },
   ];
 
+  const clearPassage = () => navigate(`/resources/${resourceId}`, { replace: true });
+
   return (
     <div className="flex h-full min-h-0 flex-col">
       <header className="relative z-20 shrink-0 border-b border-line bg-canvas/95 pt-[env(safe-area-inset-top)] backdrop-blur">
@@ -1454,6 +1531,18 @@ export function ResourcePage() {
             className="h-full bg-accent"
             style={{ width: `${Math.round(progressState.progress * 100)}%` }}
           />
+        </div>
+      ) : null}
+
+      {showRendered && hasContent && passage ? (
+        <div className="flex shrink-0 items-center gap-2 border-b border-line bg-accent/[0.04] px-3 sm:px-4">
+          <BookOpen size={16} className="shrink-0 text-accent" aria-hidden="true" />
+          <span className="min-w-0 flex-1 truncate text-xs text-muted">
+            Passage ciblé depuis une erreur
+          </span>
+          <button type="button" className="btn btn-ghost btn-sm shrink-0" onClick={clearPassage}>
+            Tout le cours
+          </button>
         </div>
       ) : null}
 

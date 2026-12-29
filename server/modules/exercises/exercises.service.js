@@ -13,6 +13,7 @@ import {
   generationInfo,
   resolveResources,
 } from '../practice/context.js';
+import { attachExercisePassages } from '../practice/passages.js';
 import { removeStoredFilesIfUnused, resolveStoredPath } from '../resources/stored-files.js';
 import { detectFileKind, sanitizeOriginalFilename } from '../resources/text-extraction.js';
 import { EXERCISE_GENERATION_SCHEMA, GRADING_SCHEMA } from './exercises.schemas.js';
@@ -49,8 +50,18 @@ function parseGrading(text) {
   }
 }
 
-function mapSubmission(row, db) {
+function mapSubmission(row, db, exercise = null) {
   const hasImage = Boolean(row.answer_image);
+  const grading = row.grading_json ? parseGrading(row.grading_json) : null;
+  let coursePassages = [];
+  if (grading && exercise && Array.isArray(grading.erreurs) && grading.erreurs.length > 0) {
+    coursePassages = attachExercisePassages(db, {
+      chapterId: exercise.chapter_id,
+      resourceId: exercise.resource_id ?? null,
+      exerciseTitle: exercise.title ?? '',
+      errors: grading.erreurs,
+    });
+  }
   return {
     id: row.id,
     exerciseId: row.exercise_id,
@@ -58,7 +69,8 @@ function mapSubmission(row, db) {
     hasImage,
     imageUrl: hasImage ? `/api/exercise-submissions/${row.id}/image` : null,
     grade: row.grade ?? null,
-    grading: row.grading_json ? parseGrading(row.grading_json) : null,
+    grading,
+    coursePassages,
     provider: row.provider ?? null,
     providerLabel: row.provider ? getProviderLabel(db, row.provider) : null,
     model: row.model ?? null,
@@ -103,7 +115,7 @@ export function getExercise(db, rawId) {
   const submissions = db
     .prepare('SELECT * FROM exercise_submissions WHERE exercise_id = ? ORDER BY created_at DESC, id DESC')
     .all(id)
-    .map((row) => mapSubmission(row, db));
+    .map((submissionRow) => mapSubmission(submissionRow, db, row));
   return { ...mapExerciseRow(row, submissions), submissions };
 }
 
@@ -628,7 +640,7 @@ export async function submitExercise(db, uploadsDir, rawExerciseId, rawBody, fil
         });
       }
       const row = db.prepare('SELECT * FROM exercise_submissions WHERE id = ?').get(inserted.id);
-      return { submission: mapSubmission(row, db), xpEarned };
+      return { submission: mapSubmission(row, db, exercise), xpEarned };
     });
 
     return {
